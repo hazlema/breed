@@ -852,6 +852,13 @@ def worker():
 
 
 ID = r"([0-9a-f]{12})"
+# Only serve the UI assets by name. This directory also contains private keys.
+UI_ASSETS = {
+    "/ui.css": "text/css; charset=utf-8",
+    "/ui.js": "text/javascript; charset=utf-8",
+    "/breed.svg": "image/svg+xml",
+    "/dm-sans.woff2": "font/woff2",
+}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -894,6 +901,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(404, {"error": "Photo unavailable"})
         if path == "/":
             return self.send(200, (HERE / "index.html").read_bytes(), "text/html; charset=utf-8")
+        if path in UI_ASSETS:
+            return self.send(200, (HERE / path[1:]).read_bytes(), UI_ASSETS[path])
         if path == "/state":
             if args.get("v", [""])[0] == str(state["v"]):
                 return self.send(200, {"same": True})
