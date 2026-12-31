@@ -49,7 +49,10 @@
         <input id="concept" type="text" placeholder="Describe your subject" value="horse" maxlength="200">
       </div>
       <div class="field">
-        <label for="steer">Steer <span class="optional">Optional</span></label>
+        <div class="steer-label">
+          <label for="steer">Steer <span class="optional">Optional</span></label>
+          <button type="button" class="link" id="searchSettings" aria-haspopup="dialog" title="Online image search settings"><i data-icon="search"></i><span>Search off</span></button>
+        </div>
         <input id="steer" type="text" placeholder="Add a detail, mood or style" maxlength="300">
       </div>
       <div class="field">
@@ -73,7 +76,7 @@
       </label>
       <div id="locks"></div>
       <div class="photos">
-        <label class="switch" title="Search photos as you type in Steer or add your own">
+        <label class="switch" title="Use your own photos or references from online image search">
           Use photos <input type="checkbox" id="use" role="switch" checked>
         </label>
         <div id="mode">
@@ -190,7 +193,20 @@
   <dialog id="prefs" aria-labelledby="prefsTitle">
     <h2 id="prefsTitle">Settings</h2>
     <button class="icon-btn close" aria-label="Close settings" data-close><i data-icon="x"></i></button>
-    <form id="settingsForm">
+    <form id="settingsForm" autocomplete="off">
+      <label class="switch" for="online">
+        Online image search <input type="checkbox" id="online" role="switch" aria-describedby="searchInfo">
+      </label>
+      <p id="searchInfo">When Use photos is on, online search sends your Steer text to photo providers as you type. Your images stay local.</p>
+      <div class="key-label">
+        <label for="pexafyKey">Pexafy API key <span id="keyStatus" class="optional">Optional</span></label>
+        <a href="https://pexafy.com/dashboard/api-keys/create/" target="_blank" rel="noreferrer">Get a free key</a>
+      </div>
+      <div class="key-entry">
+        <input id="pexafyKey" type="password" placeholder="Paste your key" autocomplete="new-password" autocapitalize="none" spellcheck="false" aria-describedby="keyInfo">
+        <button type="button" class="link danger" id="removeKey" hidden>Remove</button>
+      </div>
+      <p id="keyInfo" role="status"></p>
       <label class="keep">Keep newest
         <span class="select">
           <select id="keep" aria-label="Keep newest images"><option>50</option><option>100</option><option>200</option><option>500</option><option>1000</option></select>
@@ -199,6 +215,7 @@
       </label>
       <p>Older images are deleted when history reaches this limit. Saved images stay in the gallery.</p>
       <p id="keepWarning" class="danger" role="status"></p>
+      <p id="prefsError" class="danger" role="alert"></p>
       <div class="actions">
         <button type="button" class="secondary" data-close>Cancel</button>
         <button class="primary" id="applyKeep">Save settings</button>
@@ -230,7 +247,7 @@
     <h2 id="modesTitle">Generation modes</h2>
     <button class="icon-btn close" aria-label="Close guide" data-close><i data-icon="x"></i></button>
     <div id="guideList"></div>
-    <p>Type in Steer to find photos, or drop in your own. Borrow the look for colour and lighting, or the subject to include what’s in the photo.</p>
+    <p>Drop in your own photos or enable online image search in Settings to find photos as you type in Steer. Borrow the look for colour and lighting, or the subject to include what’s in the photo.</p>
   </dialog>
 
   <dialog id="confirm" aria-labelledby="confirmTitle" aria-describedby="confirmText">

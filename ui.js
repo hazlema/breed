@@ -136,14 +136,15 @@ function flash(message) {
   }
 }
 
-async function api(path, body) {
+const connectionError = 'Can’t reach Breed. Restart with .\\run.ps1 in PowerShell or ./run.sh in Bash.'
+async function api(path, body, onError = flash) {
   try {
     const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)})
     const data = await r.json()
-    if (!r.ok) { flash(data.error || 'The request failed. Try again.'); return null }
+    if (!r.ok) { onError(data.error || 'The request failed. Try again.'); return null }
     return data
   } catch {
-    flash('Can’t reach Breed. Restart the server with ./run.sh.')
+    onError(connectionError)
     return null
   }
 }
@@ -804,10 +805,12 @@ $('lf').onsubmit = () => {
 // child borrows one subject, or just the written description of a look.
 let found = [], mine = [], pins = new Set(), asked = '', pending = Promise.resolve()
 let timer, searchId = 0, clearCount = 0
+let online = false, hasPexafyKey = false
 try { mine = JSON.parse(localStorage.getItem('mine') || '[]').slice(0,8) } catch {}
 const saveMine = () => localStorage.setItem('mine', JSON.stringify(mine.slice(0,8)))
 const words = () => $('steer').value.trim().length > 2
 function resetSearch() {
+  clearTimeout(timer)
   ++searchId
   found = []
   asked = ''
@@ -881,7 +884,7 @@ $('fclear').onclick = () => {
 function look() {
   clearTimeout(timer)
   const q = $('steer').value.trim()
-  if (!$('use').checked || q.length < 3) { strip(); return Promise.resolve() }
+  if (!online || !$('use').checked || q.length < 3) { strip(); return Promise.resolve() }
   if (q === asked) return pending
   resetSearch()
   asked = q
@@ -913,7 +916,7 @@ function look() {
 $('steer').oninput = () => {
   clearTimeout(timer)
   if ($('steer').value.trim() !== asked) { resetSearch(); strip() }
-  if (words()) timer = setTimeout(look, limited ? 1800 : 700)
+  if (online && words()) timer = setTimeout(look, limited ? 1800 : 700)
 }
 $('use').onchange = () => { strip(); if ($('use').checked) look() }
 
@@ -1023,6 +1026,47 @@ $('closeFields').onclick = $('shade').onclick = () => expand(false)
 mobile.addEventListener('change', () => expand(false))
 
 // Settings and help
+let removingKey = false
+function syncSearch(s, keyChanged = false) {
+  if (online !== s.online || hasPexafyKey !== s.hasPexafyKey || keyChanged) {
+    resetSearch()
+    strip()
+  }
+  online = !!s.online
+  limited = s.limited
+  hasPexafyKey = !!s.hasPexafyKey
+  setLabel('searchSettings', online ? 'Search on' : 'Search off')
+  $('searchSettings').classList.toggle('active', online)
+}
+function keyHint() {
+  const input = $('pexafyKey')
+  $('prefsError').textContent = ''
+  input.disabled = removingKey
+  input.placeholder = removingKey ? 'Key will be removed' : hasPexafyKey ? 'Paste a new key' : 'Paste your key'
+  $('keyStatus').textContent = removingKey ? '' : hasPexafyKey ? 'Saved' : 'Optional'
+  $('removeKey').hidden = !hasPexafyKey
+  $('removeKey').textContent = removingKey ? 'Undo' : 'Remove'
+  $('keyInfo').textContent = removingKey ? 'Save settings to remove this key from your computer.' :
+    hasPexafyKey || input.value.trim() ? ($('online').checked ?
+      'Breed stores your key locally and tries Pexafy first.' : 'Turn on online image search to use your key.') :
+    'Breed saves your key locally. Openverse and Wikimedia Commons also work without a key.'
+}
+function openSettings() {
+  $('online').checked = online
+  $('pexafyKey').value = ''
+  removingKey = false
+  keyHint()
+  $('keep').value = String(limit)
+  updateWarning()
+  $('prefs').showModal()
+}
+$('online').onchange = $('pexafyKey').oninput = keyHint
+$('removeKey').onclick = () => {
+  removingKey = !removingKey
+  keyHint()
+}
+$('prefs').onclose = () => { $('pexafyKey').value = '' }
+$('settings').onclick = $('searchSettings').onclick = openSettings
 function updateWarning() {
   const all = shown(), excess = Math.max(0, all.length - Number($('keep').value))
   const unsaved = all.slice(0, excess).filter(i => !(i.id in gallery)).length
@@ -1031,20 +1075,26 @@ function updateWarning() {
   $('applyKeep').textContent = unsaved ? 'Lower limit and delete' : 'Save settings'
   $('applyKeep').className = unsaved ? 'destructive' : 'primary'
 }
-$('settings').onclick = () => {
-  $('keep').value = String(limit)
-  updateWarning()
-  $('prefs').showModal()
-}
 $('keep').onchange = updateWarning
 $('settingsForm').onsubmit = async e => {
   e.preventDefault()
   const keep = Number($('keep').value)
+  const changes = {}
+  if (keep !== limit) changes.keep = keep
+  if ($('online').checked !== online) changes.online = $('online').checked
+  const key = $('pexafyKey').value.trim()
+  if (removingKey) changes.pexafyKey = null
+  else if (key) changes.pexafyKey = key
+  if (!Object.keys(changes).length) { $('prefs').close(); return }
   $('applyKeep').disabled = true
-  if (keep === limit || await api('/settings',{keep})) {
+  $('prefsError').textContent = ''
+  const result = await api('/settings', changes, message => { $('prefsError').textContent = message })
+  if (result) {
+    syncSearch(result, 'pexafyKey' in changes)
     $('prefs').close()
+    flash('Settings saved. Online image search is ' + (online ? 'on.' : 'off.'))
     poll()
-  } else $('keepWarning').textContent = 'Couldn’t change the limit. Check that Breed is running.'
+  }
   $('applyKeep').disabled = false
 }
 $('shortcuts').onclick = () => $('help').showModal()
@@ -1091,7 +1141,7 @@ async function poll() {
     if (ticket !== lastPoll) return
     ready = false
     version = ''
-    modelError = 'Can’t reach Breed. Restart the server with ./run.sh.'
+    modelError = connectionError
     updateControls()
     updateStatus()
     return
@@ -1100,7 +1150,7 @@ async function poll() {
   version = s.v
   ready = s.ready
   modelError = s.error || ''
-  limited = s.limited
+  syncSearch(s)
   items = s.items
   gallery = s.gallery || {}
   byId = Object.fromEntries(items.map(i => [i.id,i]))

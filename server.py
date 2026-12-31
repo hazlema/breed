@@ -1,6 +1,6 @@
 """Breed images with local FLUX.2 Klein: breed, restyle, style sweeps, turnarounds, poses and expressions.
 
-Run:  ./run.sh   then open http://127.0.0.1:8795
+Run .\\run.ps1 in PowerShell or ./run.sh in Bash, then open http://127.0.0.1:8795
 Images and their recipes are kept in out/ (log.jsonl has the family tree, rounds.jsonl what each round asked for).
 The history keeps the newest pictures (100 unless changed on the page); saved ones stay in gallery/ for good.
 """
@@ -12,6 +12,7 @@ import queue
 import random
 import re
 import shutil
+import tempfile
 import threading
 import time
 import urllib.error
@@ -23,11 +24,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import numpy as np
-import torch
-from diffusers import Flux2KleinPipeline
 from PIL import Image, ImageOps
 
 PORT = int(os.environ.get("BREED_PORT", 8795))
+MODEL = "black-forest-labs/FLUX.2-klein-4B"
 SIZE = 512
 TOKENS = 256          # prompt padding; the default 512 is slower on the CPU
 HERE = Path(__file__).parent
@@ -73,8 +73,12 @@ state = {"ready": False, "error": None, "v": 0}
 
 PHOTO_HOSTS = {"pixabay.com", "cdn.pixabay.com", "images.pexels.com", "images.unsplash.com", "api.openverse.org",
                "upload.wikimedia.org", "thumb.wikimedia.org"}
-# Free keys, one per file, read fresh on every search, tried in this order: pexafy.com, pixabay.com/api/docs, pexels.com/api
-KEY_FILES = {"Pexafy": HERE / "pexafy.key", "Pixabay": HERE / "pixabay.key", "Pexels": HERE / "pexels.key"}
+# New keys live outside the app. Keep using existing per-installation files in place.
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "breed"
+KEY_FILES = {}
+for provider in ("Pexafy", "Pixabay", "Pexels"):
+    legacy = HERE / (provider.lower() + ".key")
+    KEY_FILES[provider] = legacy if legacy.is_file() else CONFIG / legacy.name
 MEMORY = OUT / "photos.json"         # remembered searches, so repeats never cost a request
 resting = {}                         # source -> time we may ask it again
 search_lock = threading.Lock()
@@ -88,6 +92,10 @@ class SearchError(Exception):
     pass
 
 
+class KeyRejected(SearchError):
+    pass
+
+
 def remember():
     tmp = MEMORY.with_suffix(".tmp")
     tmp.write_text(json.dumps({"photos": photos, "searches": searches}))
@@ -95,16 +103,43 @@ def remember():
 
 
 def key_for(name):
-    f = KEY_FILES[name]
-    return f.read_text().strip() if f.exists() else ""
+    try:
+        return KEY_FILES[name].read_text().strip()
+    except (OSError, UnicodeError):
+        # Unavailable search credentials must not prevent the Studio from loading.
+        return ""
 
 
 def keyed():
     return [n for n in KEY_FILES if key_for(n)]
 
 
+def save_pexafy_key(key):
+    path = KEY_FILES["Pexafy"]
+    if key is None:  # Only an explicit removal clears a saved key.
+        path.unlink(missing_ok=True)
+        return
+    if not isinstance(key, str) or not re.fullmatch(r"[!-~]{1,512}", key.strip()):
+        raise ValueError("Paste a single Pexafy key without spaces.")
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # NamedTemporaryFile is owner-only from creation, even before the atomic rename.
+    f = tempfile.NamedTemporaryFile("w", dir=path.parent, suffix=".key", delete=False)
+    tmp = Path(f.name)
+    try:
+        with f:
+            f.write(key.strip() + "\n")
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
+    resting.pop("Pexafy", None)
+
+
 def fetch(url, headers=None):
-    req = urllib.request.Request(url, headers={"User-Agent": "breed-spike/0.1", **(headers or {})})
+    if not settings["online"]:
+        raise ValueError("Online image search is off.")
+    req = urllib.request.Request(url, headers={"User-Agent": "Breed/1.0"})
+    for name, value in (headers or {}).items():
+        req.add_unredirected_header(name, value)
     with urllib.request.urlopen(req, timeout=12) as res:
         return res.read(20_000_000)
 
@@ -176,16 +211,16 @@ def make_refs(q):
 def search(q):
     """Real photos if any source answers, otherwise references made on this GPU."""
     q = " ".join(re.findall(r"[\w'-]+", q.lower()))[:80]
-    if not q:
+    if not settings["online"] or not q:
         return []
     try:
         found = search_photos(q)
+    except KeyRejected:
+        raise
     except SearchError as e:
         print("photo search:", e, flush=True)
-        if "accept the key" in str(e):
-            raise
         found = []
-    if found or not state["ready"]:
+    if found or not state["ready"] or not settings["online"]:
         return found
     try:
         return make_refs(q)
@@ -217,7 +252,8 @@ def search_photos(q):
                     wait = e.headers.get("retry-after") or "60"
                     resting[name] = time.time() + (int(wait) if wait.isdigit() else 60)
                 elif name in KEY_FILES and e.code in (400, 401, 403):
-                    raise SearchError(f"{name} didn't accept the key in {KEY_FILES[name].name}.")
+                    where = "Settings" if name == "Pexafy" else KEY_FILES[name].name
+                    raise KeyRejected(f"{name} didn't accept the key. Check it in {where}.")
                 continue
             except (SearchError, OSError, ValueError, KeyError):
                 resting[name] = time.time() + 60
@@ -346,7 +382,7 @@ gallery_lock = threading.Lock()
 
 # The history keeps the newest pictures. Older ones are deleted, unless saved: those leave the history but stay in the gallery.
 SETTINGS = OUT / "settings.json"
-settings = {"keep": 100, "hidden": []}
+settings = {"keep": 100, "hidden": [], "online": False}
 if SETTINGS.exists():
     settings.update(json.loads(SETTINGS.read_text()))
 CUTS = OUT / "cut"                    # cut-outs with a transparent background, made when first asked for
@@ -364,11 +400,42 @@ def bump():
     state["v"] = f"{_boot}.{next(_version)}"
 
 
-def write_settings():
-    settings["hidden"] = [p for p in settings["hidden"] if p in items]
+def write_settings(**changes):
+    updated = {**settings, **changes, "hidden": [p for p in settings["hidden"] if p in items]}
     tmp = SETTINGS.with_suffix(".tmp")
-    tmp.write_text(json.dumps(settings))
+    tmp.write_text(json.dumps(updated))
     tmp.replace(SETTINGS)
+    settings.update(updated)
+
+
+def public_settings():
+    providers = keyed()
+    return {"keep": settings["keep"], "online": settings["online"],
+            "limited": not providers, "hasPexafyKey": "Pexafy" in providers}
+
+
+def update_settings(req):
+    if not isinstance(req, dict) or not req or req.keys() - {"keep", "online", "pexafyKey"}:
+        raise ValueError("Unknown setting.")
+    changes = {}
+    if "online" in req:
+        if not isinstance(req["online"], bool):
+            raise ValueError("Choose whether to use online image search.")
+        changes["online"] = req["online"]
+    if "keep" in req:
+        try:
+            changes["keep"] = max(20, min(2000, int(req["keep"])))
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError("Keep needs a number.") from None
+    with lock:
+        if "pexafyKey" in req:
+            save_pexafy_key(req["pexafyKey"])
+        if changes:
+            write_settings(**changes)
+        bump()
+        if "keep" in req:
+            trim()
+        return public_settings()
 
 
 def clean_tags(tags):
@@ -728,7 +795,7 @@ def gallery_zip(ids):
 def warm_cache():
     """Read the text encoder straight through; otherwise it trickles in from disk during the first render."""
     from huggingface_hub import try_to_load_from_cache
-    config = try_to_load_from_cache("black-forest-labs/FLUX.2-klein-4B", "text_encoder/config.json")
+    config = try_to_load_from_cache(MODEL, "text_encoder/config.json")
     if not isinstance(config, str):
         return
     for f in sorted(Path(config).parent.glob("*.safetensors")):
@@ -739,9 +806,16 @@ def warm_cache():
 
 def worker():
     try:
+        # Only the explicit setup download needs access to the model hub.
+        os.environ["HF_HUB_OFFLINE"] = "1"
+        import torch
+        from diffusers import Flux2KleinPipeline
+        torch.set_num_threads(16)
+        if not CPU and not torch.cuda.is_available():
+            cpu_command = r".\run.ps1 -Cpu" if os.name == "nt" else "BREED_CPU=1 ./run.sh"
+            raise RuntimeError(f"CUDA is unavailable. Use {cpu_command} for CPU mode or install CUDA-enabled PyTorch.")
         warm_cache()
-        pipe = Flux2KleinPipeline.from_pretrained("black-forest-labs/FLUX.2-klein-4B", torch_dtype=torch.bfloat16,
-                                                  local_files_only=True)
+        pipe = Flux2KleinPipeline.from_pretrained(MODEL, torch_dtype=torch.bfloat16, local_files_only=True)
         if os.environ.get("BREED_LOWVRAM"):   # slow; only for testing beside another copy
             torch.cuda.set_per_process_memory_fraction(0.095)
             pipe.transformer.enable_group_offload(onload_device=torch.device("cuda"), offload_device=torch.device("cpu"),
@@ -867,6 +941,13 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def local_request(self):
+        host = self.headers.get("Host", "").lower()
+        origin = self.headers.get("Origin")
+        return (re.fullmatch(r"(127\.0\.0\.1|localhost)(:\d+)?", host)
+                and (origin is None or origin == "http://" + host)
+                and self.headers.get("Sec-Fetch-Site") in (None, "same-origin", "none"))
+
     def send(self, code, body, ctype="application/json", headers=None):
         if not isinstance(body, bytes):
             body = json.dumps(body).encode()
@@ -888,6 +969,8 @@ class Handler(BaseHTTPRequestHandler):
         path, _, query = self.path.partition("?")
         args = urllib.parse.parse_qs(query)
         if path == "/search":
+            if not self.local_request():
+                return self.send(403, {"error": "Open Breed on localhost to search."})
             q = args.get("q", [""])[0]
             try:
                 return self.send(200, {"photos": search(q)})
@@ -907,7 +990,7 @@ class Handler(BaseHTTPRequestHandler):
             if args.get("v", [""])[0] == str(state["v"]):
                 return self.send(200, {"same": True})
             with lock:
-                body = json.dumps({**state, "limited": not keyed(), "keep": settings["keep"], "styles": list(STYLES),
+                body = json.dumps({**state, **public_settings(), "styles": list(STYLES),
                                    "gallery": dict(gallery), "items": list(items.values())}).encode()
             return self.send(200, body)
         m = re.fullmatch(rf"/item/{ID}", path)
@@ -975,15 +1058,14 @@ class Handler(BaseHTTPRequestHandler):
                 bump()
             return self.send(200, {"ok": True})
         if self.path == "/settings":
+            if not self.local_request():
+                return self.send(403, {"error": "Open Breed on localhost to change settings."})
             try:
-                settings["keep"] = max(20, min(2000, int(req["keep"])))
-            except (KeyError, TypeError, ValueError):
-                return self.send(400, {"error": "Keep needs a number."})
-            with lock:
-                write_settings()
-                bump()
-            trim()
-            return self.send(200, {"keep": settings["keep"]})
+                return self.send(200, update_settings(req))
+            except ValueError as e:
+                return self.send(400, {"error": str(e)})
+            except OSError:
+                return self.send(500, {"error": "Couldn’t save settings. Check local file permissions."})
         if self.path not in ("/breed", "/again", "/big"):
             return self.send(404, {"error": "Not found"})
         if not state["ready"]:
@@ -1007,7 +1089,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    torch.set_num_threads(16)
     if (OUT / "log.jsonl").exists():
         for line in open(OUT / "log.jsonl"):
             r = json.loads(line)
@@ -1028,4 +1109,9 @@ if __name__ == "__main__":
     server.daemon_threads = True
     threading.Thread(target=worker, daemon=True).start()
     print(f"http://127.0.0.1:{PORT}", flush=True)
-    server.serve_forever()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()

@@ -82,7 +82,7 @@ button:disabled, select:disabled { opacity: .5; cursor: default }
 .danger:hover { color: #ffc1c6 }
 .destructive { background: #c84252; color: white }
 .destructive:hover { background: #b63847 }
-input[type="text"], input[type="search"], select {
+input:is([type="text"], [type="search"], [type="password"]), select {
   background: var(--control);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -93,8 +93,8 @@ input[type="text"], input[type="search"], select {
   transition: border-color .12s;
 }
 input::placeholder { color: #9698a6; opacity: 1 }
-input[type="text"]:hover, input[type="search"]:hover, select:hover { border-color: #50515c }
-input[type="text"]:focus, input[type="search"]:focus, select:focus { border-color: var(--accent-border); outline: 2px solid #b7a1ff22 }
+input:is([type="text"], [type="search"], [type="password"]):hover, select:hover { border-color: #50515c }
+input:is([type="text"], [type="search"], [type="password"]):focus, select:focus { border-color: var(--accent-border); outline: 2px solid #b7a1ff22 }
 .select, .search { position: relative; display: flex; align-items: center; min-width: 0 }
 select { appearance: none; padding-right: 34px; text-overflow: ellipsis }
 .select .icon, .search .icon { position: absolute; color: var(--muted); left: 12px }
@@ -143,6 +143,10 @@ nav { align-self: stretch; gap: 28px; margin-left: var(--gutter) }
 .help .icon { width: 15px; height: 15px }
 .field { display: grid; gap: var(--label-gap); margin-top: var(--space) }
 .field label { display: flex; align-items: baseline; gap: 8px }
+.steer-label, .key-label, .key-entry { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0 }
+#searchSettings { font-size: 12px; gap: 5px; margin-block: -4px }
+#searchSettings .icon { width: 14px; height: 14px }
+#searchSettings.active, #searchSettings:hover { color: var(--accent) }
 .optional { color: var(--muted); font-size: 12px; font-weight: 420 }
 .field input, .field select { font-weight: 430 }
 .choices { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 7px }
@@ -354,7 +358,16 @@ dialog p { color: var(--muted); line-height: 1.55; margin-top: 10px }
 dialog h3 { margin: 22px 0 10px }
 dialog .close { position: absolute; right: 14px; top: 17px }
 dialog .actions { display: flex; gap: 9px; margin-top: 20px; justify-content: flex-end }
-.keep { display: flex; align-items: center; justify-content: space-between; margin-top: 20px; font-weight: 550 }
+#prefs { width: min(458px, calc(100vw - 32px)) }
+#prefs .switch, .keep { margin-top: 20px; font-weight: 600 }
+#prefs p { font-size: 13px; margin-top: 7px }
+#prefsError:empty { display: none }
+.key-label { flex-wrap: wrap; margin: 16px 0 8px; font-weight: 550 }
+.key-label a { font-size: 13px; font-weight: 500 }
+#keyStatus { margin-left: 4px }
+#removeKey { flex: none; white-space: nowrap; min-height: 40px }
+#keyInfo { text-wrap: pretty }
+.keep { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 18px }
 .keep select { min-width: 88px }
 dl { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 9px; color: var(--subtle) }
 dd { text-align: right }
@@ -529,7 +542,7 @@ details p { margin: 10px 0 0 !important; white-space: pre-wrap }
   .htools .again span { display: none }
   .htools .again { width: 32px; justify-content: center }
   .pic, .wait { border-radius: 10px }
-  .field input, .field select { font-size: 16px }
+  .field input, .field select, #pexafyKey { font-size: 16px }
   #vclose { width: 33px; height: 33px; margin-bottom: -33px }
   dialog { padding: 20px }
   .actions button { font-size: 13px }
