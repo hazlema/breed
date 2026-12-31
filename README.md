@@ -124,7 +124,9 @@ Breed stores new keys in your user profile at `~\.config\breed\pexafy.key` on Wi
 
 ## Gallery and exports
 
-Star a result to keep it. History keeps the latest **100 images** by default. Older unsaved images are deleted as history fills up. Saved images stay in the Gallery. Change the limit in **Settings**.
+Click the star to save an image to Gallery. Click it again to unstar without leaving your current view. In the image viewer, **S** does the same thing.
+
+History keeps the latest **100 images** by default. Change the limit in **Settings**. Older unsaved images are deleted as history fills up. Starred images stay in Gallery. If an image has already left History, Breed asks before deleting its last copy.
 
 ![Gallery with eight named favorites, tag filters and a ZIP download](docs/screenshots/gallery.png)
 

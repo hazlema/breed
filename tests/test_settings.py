@@ -61,6 +61,30 @@ class SettingsTest(unittest.TestCase):
         self.assertTrue(self.app.photo_file(own["id"]).exists())
         self.urlopen.assert_not_called()
 
+    def test_unstar_keeps_history_and_protects_the_last_copy(self):
+        pid = "1" * 12
+        source = self.app.OUT / f"{pid}.png"
+        Image.new("RGB", (32, 32)).save(source)
+        self.app.items[pid] = {"id": pid, "status": "done", "concept": "dragon"}
+        saved = self.request("/save", {"id": pid})["gallery"][pid]
+        copy = self.app.GALLERY / saved["file"]
+        self.assertEqual(copy.read_bytes(), source.read_bytes())
+        self.assertNotIn(pid, self.request("/unsave", {"id": pid})["gallery"])
+        self.assertFalse(copy.exists())
+        self.assertTrue(source.exists())
+        self.assertIn(pid, self.app.items)
+
+        # The image can leave History between the last UI poll and an unstar.
+        self.request("/save", {"id": pid})
+        self.request("/forget", {"ids": [pid]})
+        self.request("/unsave", {"id": pid}, status=409)
+        self.assertIn(pid, self.request("/state")["gallery"])
+        self.assertEqual(copy.read_bytes(), source.read_bytes())
+        self.request("/unsave", {"id": pid, "deleteLast": True})
+        self.assertFalse(copy.exists())
+        self.assertFalse(source.exists())
+        self.assertNotIn(pid, self.app.items)
+
     def test_save_replace_remove_and_restart(self):
         result = self.request("/settings", {"online": True, "pexafyKey": "  test-secret-1  "})
         self.assertTrue(result["hasPexafyKey"])

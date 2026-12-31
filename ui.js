@@ -279,9 +279,9 @@ function card(i, saved = false, place, shared = false) {
       iconButton('expand', 'View', () => openView(i.id, saved ? galleryIds : historyIds), 'view')
     )
     if (!saved) {
-      const b = iconButton('star', 'Save to gallery', () => saveOrOpen(i.id), 'save')
+      const b = iconButton('star', 'Save to gallery', () => updateGallery('toggle', i.id), 'save')
       b.dataset.save = i.id
-      paintSaved(b)
+      paintSaved(b, i.id)
       actions.append(b)
     }
     w.append(actions)
@@ -402,50 +402,46 @@ async function forget(body) {
 // followed by a tag cannot send the old name back to the server.
 let only = new Set()
 let writing = Promise.resolve()
-function updateGallery(path, id, changes = {}) {
+function updateGallery(action, id, changes = {}) {
   writing = writing.then(async () => {
-    const body = path === '/save' ? {id, name:gallery[id]?.name, tags:gallery[id]?.tags || [], ...changes} : {id}
-    const data = await api(path, body)
+    // Resolve each toggle after the previous click has finished, even on a slow save.
+    const remove = action === 'remove' || (action === 'toggle' && id in gallery)
+    if (remove && byId[id]?.hidden && !changes.deleteLast) {
+      confirmAction('Delete this image?', 'It has already left your history. Removing it from the gallery deletes the last copy in Breed.',
+        'Delete image', () => updateGallery('remove', id, {deleteLast:true}))
+      return false
+    }
+    const body = remove ? {id, ...changes} : {id, name:gallery[id]?.name, tags:gallery[id]?.tags || [], ...changes}
+    const data = await api(remove ? '/unsave' : '/save', body)
     if (!data) return false
     gallery = data.gallery
     updateSaved()
+    if (changes.deleteLast) {
+      await poll()
+      removeFromViewer(id)
+    }
+    if (action !== 'edit') drawGallery()
     return true
   })
   return writing
 }
-function paintSaved(b) {
-  const saved = b.dataset.save in gallery
+function paintSaved(b, id) {
+  const saved = id in gallery
   b.classList.toggle('on', saved)
-  b.title = saved ? 'Saved • Open in gallery' : 'Save to gallery'
-  b.setAttribute('aria-label', b.title)
+  b.title = saved ? 'Remove from gallery' : 'Save to gallery'
+  if (b.dataset.save) b.setAttribute('aria-label', b.title)
+  b.setAttribute('aria-pressed', saved)
 }
 function updateSaved() {
   const count = Object.keys(gallery).length
   $('gcount').hidden = !count
   $('gcount').textContent = count
-  document.querySelectorAll('[data-save]').forEach(paintSaved)
+  document.querySelectorAll('[data-save]').forEach(b => paintSaved(b, b.dataset.save))
   if ($('view').open) updateViewActions()
-}
-async function saveOrOpen(id) {
-  if (id in gallery) {
-    if ($('view').open) $('view').close()
-    show('gallery', id)
-  } else await updateGallery('/save', id)
-}
-function removeSaved(id) {
-  const remove = async () => {
-    if (await updateGallery('/unsave', id)) {
-      await poll()
-      drawGallery(true)
-    }
-  }
-  if (byId[id]?.hidden) {
-    confirmAction('Delete this image?', 'It has already left your history. Removing it from the gallery deletes the last copy in Breed.', 'Delete image', remove)
-  } else remove()
 }
 
 const scrollPositions = {breed:0, gallery:0}
-function show(next, id) {
+function show(next) {
   const workspace = $('workspace')
   if (next !== view) scrollPositions[view] = workspace.scrollTop
   else scrollPositions[view] = 0
@@ -455,16 +451,8 @@ function show(next, id) {
   $('gal').hidden = !inGallery
   $(inGallery ? 'tbreed' : 'tgal').removeAttribute('aria-current')
   $(inGallery ? 'tgal' : 'tbreed').setAttribute('aria-current', 'page')
-  if (inGallery) {
-    if (id) { only.clear(); $('gfind').value = '' }
-    drawGallery(true)
-    const saved = id && $('s' + id)
-    if (saved) {
-      saved.scrollIntoView({block:'center'})
-      saved.querySelector('.addtag').focus({preventScroll:true})
-      return
-    }
-  } else drawHistory()
+  if (inGallery) drawGallery(true)
+  else drawHistory()
   workspace.scrollTop = scrollPositions[next]
 }
 function savedCard(id) {
@@ -477,12 +465,12 @@ function savedCard(id) {
   name.title = 'Edit name • ' + savedName(id)
   name.setAttribute('aria-label','Name')
   name.maxLength = 60
-  name.onchange = () => updateGallery('/save', id, {name:name.value})
+  name.onchange = () => updateGallery('edit', id, {name:name.value})
   name.onkeydown = e => { if (e.key === 'Enter') name.blur() }
   const tags = el('div', 'tags')
   for (const tag of g.tags) {
     const remove = button('tag', tag, async () => {
-      if (await updateGallery('/save',id,{tags:gallery[id].tags.filter(t => t !== tag)})) drawGallery(true)
+      if (await updateGallery('edit',id,{tags:gallery[id].tags.filter(t => t !== tag)})) drawGallery(true)
     })
     remove.setAttribute('aria-label', 'Remove tag ' + tag)
     remove.append(icon('x'))
@@ -498,7 +486,7 @@ function savedCard(id) {
     const values = add.value.split(',').map(x => x.trim()).filter(Boolean)
     if (!values.length) return
     add.value = ''
-    if (await updateGallery('/save', id, {tags:[...gallery[id].tags,...values]})) {
+    if (await updateGallery('edit', id, {tags:[...gallery[id].tags,...values]})) {
       if (stay && document.activeElement === add) {
         drawGallery(true)
         $('s' + id)?.querySelector('.addtag').focus({preventScroll:true})
@@ -514,7 +502,7 @@ function savedCard(id) {
   download.href = src(id) + '?dl=1'
   download.download = ''
   download.append(icon('download'), 'Download')
-  links.append(download, iconButton('trash', 'Remove from gallery', () => removeSaved(id), 'remove'))
+  links.append(download, iconButton('trash', 'Remove from gallery', () => updateGallery('remove', id), 'remove'))
   box.append(name)
   const from = [g.name && i.concept, i.steer].filter(Boolean).join(', ')
   if (from) box.append(el('p', 'from', titleCase(from)))
@@ -582,7 +570,7 @@ function drawGallery(force = false) {
   }
   galleryLayout.disconnect()
   grid.replaceChildren(...galleryIds.map(savedCard))
-  // Measure before restoring scroll or jumping to an image from its saved star.
+  // Measure before restoring scroll.
   sizeSavedCards([...grid.children])
   for (const saved of grid.children) galleryLayout.observe(saved)
   $('workspace').scrollTop = scrollTop
@@ -608,13 +596,14 @@ function updateViewActions() {
   const id = currentId(), i = byId[id]
   if (!i) return
   const picked = picks.has(id), saved = id in gallery
+  $('vtitle').textContent = savedName(id)
+  $('vimg').alt = savedName(id)
   setLabel('vpick', picked ? 'Unpick ' + ([...picks].indexOf(id) + 1) : 'Pick')
   $('vpick').classList.toggle('on', picked)
   $('vpick').setAttribute('aria-pressed', picked)
   $('vpick').disabled = !picked && picks.size >= 4
-  setLabel('vsave', saved ? 'In gallery' : 'Save')
-  $('vsave').classList.toggle('on', saved)
-  $('vsave').title = saved ? 'Open in gallery' : 'Save to gallery'
+  setLabel('vsave', saved ? 'Unstar' : 'Star')
+  paintSaved($('vsave'), id)
   const big = Math.max(i.w || 512, i.h || 512) > 800
   $('vbig').disabled = big
   setLabel('vbig', big ? 'Already enlarged' : 'Make it 2× bigger')
@@ -624,7 +613,6 @@ function updateViewActions() {
 function displayImage() {
   const id = currentId()
   $('vimg').src = cutUrl || src(id)
-  $('vimg').alt = savedName(id)
   $('vstage').classList.toggle('checker', !!cutUrl)
   setLabel('vcut', cutUrl ? 'Show original' : 'Cut out background')
   $('vdl').href = (cutUrl ? '/cutout/' + id + '.png' : src(id)) + '?dl=1'
@@ -637,7 +625,6 @@ function fillView() {
   releaseCut()
   displayImage()
   updateViewActions()
-  $('vtitle').textContent = savedName(id)
   const dimensions = (i.w || 512) + ' × ' + (i.h || 512) + ' px'
   $('vlabel').replaceChildren(titleCase(i.label), el('p', '', dimensions + (i.seconds ? '  •  ' + i.seconds + 's' : '')))
   $('vfrom').replaceChildren(...metadata(i, i.photos, i.locks).childNodes)
@@ -668,13 +655,13 @@ function viewShortcut(e) {
   if (e.key === 'ArrowLeft') step(-1)
   else if (e.key === 'ArrowRight') step(1)
   else if (key === 'p') $('vpick').click()
-  else if (key === 's') { if (!(currentId() in gallery)) $('vsave').click() }
+  else if (key === 's') { if (!e.repeat) $('vsave').click() }
   else if (key === 'd') $('vdl').click()
   else return
   e.preventDefault()
 }
 $('vpick').onclick = () => toggle(currentId())
-$('vsave').onclick = () => saveOrOpen(currentId())
+$('vsave').onclick = () => updateGallery('toggle', currentId())
 $('vlock').onclick = () => {
   if (locks.length >= 2) { flash('Unlock a part before adding another.'); return }
   $('view').close()
@@ -713,16 +700,21 @@ $('vcut').onclick = async () => {
     if (ticket === requestId) $('vcut').disabled = false
   }
 }
+function removeFromViewer(id) {
+  if (!$('view').open || !vlist.includes(id)) return
+  const current = currentId()
+  vlist = vlist.filter(other => other !== id && byId[other])
+  if (!vlist.length) { $('view').close(); return }
+  vi = vlist.includes(current) ? vlist.indexOf(current) : Math.min(vi, vlist.length - 1)
+  fillView()
+}
 $('vrm').onclick = () => {
   const id = currentId(), saved = id in gallery
   confirmAction(saved ? 'Remove from history?' : 'Delete image?',
     saved ? 'This image will stay in your gallery.' : 'This permanently deletes the image from Breed.',
     saved ? 'Remove' : 'Delete', async () => {
       if (!await forget({ids:[id]})) return
-      vlist = vlist.filter(other => other !== id && byId[other])
-      vi = Math.min(vi, vlist.length - 1)
-      if (vlist.length) fillView()
-      else $('view').close()
+      removeFromViewer(id)
     })
 }
 

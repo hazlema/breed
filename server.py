@@ -470,18 +470,21 @@ def save_to_gallery(pid, name, tags):
     bump()
 
 
-def drop_from_gallery(pid):
-    """Remove the copy. The original stays in out/ while it's in the history; one that already left the history is deleted."""
-    with gallery_lock:
+def drop_from_gallery(pid, *, delete_last=False):
+    """Require explicit confirmation if history has dropped the image since the last poll."""
+    with lock, gallery_lock:
+        hidden = items.get(pid, {}).get("hidden")
+        if hidden and not delete_last:
+            return False
         old = gallery.pop(pid, None)
         if old:
             (GALLERY / old["file"]).unlink(missing_ok=True)
             write_gallery()
-    with lock:
-        if items.get(pid, {}).get("hidden"):
+        if hidden:
             forget(pid)
             write_settings()
         bump()
+        return True
 
 
 def delete_files(pid):
@@ -1035,8 +1038,8 @@ class Handler(BaseHTTPRequestHandler):
                 pid = str(req["id"])
                 if self.path == "/save":
                     save_to_gallery(pid, req.get("name"), req.get("tags") or [])
-                else:
-                    drop_from_gallery(pid)
+                elif not drop_from_gallery(pid, delete_last=req.get("deleteLast") is True):
+                    return self.send(409, {"error": "This image just left history. Unstar it again to confirm deleting its last copy."})
                 return self.send(200, {"gallery": dict(gallery)})
             except Exception as e:
                 print("gallery:", repr(e), flush=True)
