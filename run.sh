@@ -2,8 +2,8 @@
 cd -P "$(dirname "$0")" || exit 1
 
 # Prefer a standalone install. Keep the original shared environment working.
-if [ -x .venv/bin/python ]; then
-  python=.venv/bin/python
+if [ -x "${MOONGEN_HOME:-.}/.venv/bin/python" ]; then
+  python="${MOONGEN_HOME:-.}/.venv/bin/python"
 elif [ -n "$VIRTUAL_ENV" ] && [ -x "$VIRTUAL_ENV/bin/python" ]; then
   python="$VIRTUAL_ENV/bin/python"
 elif [ -x ../../t3/music-ttranscribe/sidecar/.venv/bin/python ]; then

@@ -30,7 +30,7 @@ class SettingsTest(unittest.TestCase):
     def load(self):
         spec = importlib.util.spec_from_file_location("moongen_test", self.root / "server.py")
         self.app = importlib.util.module_from_spec(spec)
-        with patch.dict(os.environ, XDG_CONFIG_HOME=str(self.root / "config")):
+        with patch.dict(os.environ, XDG_CONFIG_HOME=str(self.root / "config"), MOONGEN_HOME=str(self.root)):
             spec.loader.exec_module(self.app)
 
     def request(self, path, data=None, status=200, **headers):

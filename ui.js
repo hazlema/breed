@@ -83,7 +83,7 @@ function iconButton(glyph, label, action, cls = '') {
 function setLabel(id, text) {
   $(id).querySelector('span').textContent = text
 }
-const src = id => '/img/' + id + '.png'
+const src = id => './img/' + id + '.png'
 function img(id, alt = '') {
   const image = el('img')
   image.alt = alt
@@ -97,7 +97,7 @@ function photo(p) {
   m.alt = p.title || 'Reference'
   m.title = [p.title, p.by, p.license].filter(Boolean).join(' • ')
   m.loading = 'lazy'
-  m.src = '/photo/' + p.id + '.jpg'
+  m.src = './photo/' + p.id + '.jpg'
   return m
 }
 const smooth = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
@@ -137,10 +137,12 @@ function flash(message) {
   }
 }
 
-const connectionError = 'Can’t reach MoonGen. Restart with .\\run.ps1 in PowerShell or ./run.sh in Bash.'
+const desktop = document.documentElement.hasAttribute('data-desktop')
+const connectionError = desktop ? 'Can’t reach MoonGen. Close this window and reopen the app.' :
+  'Can’t reach MoonGen. Restart with .\\run.ps1 in PowerShell or ./run.sh in Bash.'
 async function api(path, body, onError = flash) {
   try {
-    const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)})
+    const r = await fetch('.' + path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)})
     const data = await r.json()
     if (!r.ok) { onError(data.error || 'The request failed. Try again.'); return null }
     return data
@@ -560,7 +562,7 @@ function drawGallery(force = false) {
   const n = galleryIds.length
   $('gshown').textContent = n
   $('gzipLabel').textContent = (n === ids.length ? 'Download all (' : 'Download (') + n + ')'
-  $('gzip').href = '/gallery.zip?ids=' + galleryIds.join(',')
+  $('gzip').href = './gallery.zip?ids=' + galleryIds.join(',')
   $('gzip').hidden = !n
   $('gbar').hidden = !ids.length
   $('gempty').hidden = !!n
@@ -616,7 +618,7 @@ function displayImage() {
   $('vimg').src = cutUrl || src(id)
   $('vstage').classList.toggle('checker', !!cutUrl)
   setLabel('vcut', cutUrl ? 'Show original' : 'Cut out background')
-  $('vdl').href = (cutUrl ? '/cutout/' + id + '.png' : src(id)) + '?dl=1'
+  $('vdl').href = (cutUrl ? './cutout/' + id + '.png' : src(id)) + '?dl=1'
   setLabel('vdl', cutUrl ? 'Download cut-out' : 'Download')
 }
 function fillView() {
@@ -638,7 +640,7 @@ function fillView() {
   $('vprompt').textContent = 'Loading…'
   $('view').scrollTop = 0
   $('view').querySelector('.vside').scrollTop = 0
-  fetch('/item/' + id).then(r => r.json()).then(data => {
+  fetch('./item/' + id).then(r => r.json()).then(data => {
     if (ticket !== requestId) return
     $('vprompt').textContent = (data.prompt || 'No prompt recorded.') + (data.seed != null ? '\n\nSeed ' + data.seed : '')
   }).catch(() => { if (ticket === requestId) $('vprompt').textContent = 'Couldn’t load the prompt.' })
@@ -687,7 +689,7 @@ $('vcut').onclick = async () => {
   $('vcut').disabled = true
   $('vnote').textContent = 'Removing background…'
   try {
-    const response = await fetch('/cutout/' + currentId() + '.png')
+    const response = await fetch('./cutout/' + currentId() + '.png')
     if (!response.ok) throw new Error()
     const removed = Number(response.headers.get('X-Removed')), blob = await response.blob()
     if (ticket !== requestId) return
@@ -886,7 +888,7 @@ function look() {
   pending = (async () => {
     let message = '', photos = []
     try {
-      const r = await fetch('/search?q=' + encodeURIComponent(q)), j = await r.json()
+      const r = await fetch('./search?q=' + encodeURIComponent(q)), j = await r.json()
       if (r.ok) {
         photos = j.photos
         if (!photos.length) message = 'No photos found. Your words will still steer the image.'
@@ -921,7 +923,7 @@ async function own(files) {
   updateControls()
   for (const file of list) {
     try {
-      const response = await fetch('/photo', {method:'POST', headers:{'Content-Type':file.type}, body:file})
+      const response = await fetch('./photo', {method:'POST', headers:{'Content-Type':file.type}, body:file})
       const data = await response.json()
       if (ticket !== clearCount) break
       if (!response.ok) { flash(data.error); continue }
@@ -1095,7 +1097,20 @@ $('openAbout').onclick = $('aboutLink').onclick = () => {
   const dialog = $('about')
   $('aboutTitle').replaceChildren(...Array.from($('openAbout').children, img => img.cloneNode(true)))
   dialog.showModal()
-  mountAbout(dialog, $('cow').content.firstElementChild.cloneNode(true), appVersion)
+  mountAbout(dialog, $('cow').content.firstElementChild.cloneNode(true), appVersion, {desktop})
+}
+if (desktop) {
+  // Keep external pages out of the private desktop window.
+  document.addEventListener('click', async event => {
+    const link = event.target.closest('a[target="_blank"]')
+    if (!link || event.defaultPrevented) return
+    event.preventDefault()
+    try {
+      await navigator.clipboard.writeText(link.href)
+      flash('Link copied. Paste it into your browser.')
+    } catch { flash(link.href) }
+  })
+  window.addEventListener('moongen-download', event => flash(event.detail ? 'Saved to Downloads.' : 'Couldn’t save to Downloads.'))
 }
 initUpdates(appVersion, api, flash)
 
@@ -1136,7 +1151,7 @@ async function poll() {
   const ticket = ++lastPoll
   let s
   try {
-    const response = await fetch('/state?v=' + encodeURIComponent(version))
+    const response = await fetch('./state?v=' + encodeURIComponent(version))
     if (!response.ok) throw new Error()
     s = await response.json()
   } catch {

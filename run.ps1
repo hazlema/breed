@@ -37,7 +37,8 @@ try {
         exit 0
     }
 
-    $candidates = @('.venv\Scripts\python.exe')
+    $data = if ($env:MOONGEN_HOME) { $env:MOONGEN_HOME } else { $PSScriptRoot }
+    $candidates = @(Join-Path $data '.venv\Scripts\python.exe')
     if ($env:VIRTUAL_ENV) {
         $candidates += Join-Path $env:VIRTUAL_ENV 'Scripts\python.exe'
     }

@@ -7,7 +7,7 @@
 
 Give a sea dragon a wicker pony’s mane, or put a village on its back. MoonGen draws four variations at a time. Pick the features you want to keep, mix up to four images, and use any result in the next round.
 
-**[Download MoonGen for Windows or Linux](https://github.com/hazlema/moongen/releases/latest)** · [Set up](#quick-start) · [Try the mashup](#try-the-mashup) · [Six modes](#six-ways-to-work) · [Upgrade from Breed](#upgrade-from-breed)
+**[Download MoonGen for Windows or Linux](https://github.com/hazlema/moongen/releases/latest)** · [Set up](#quick-start) · [Try the mashup](#try-the-mashup) · [Six modes](#six-ways-to-work) · [Upgrade](#upgrade-from-v010) · [Coming from Breed](#upgrade-from-breed)
 
 | Sea dragon | Willow pony | One of the four results |
 | --- | --- | --- |
@@ -17,12 +17,33 @@ MoonGen made all three pictures locally with [FLUX.2 Klein 4B](https://huggingfa
 
 ## Quick start
 
-Download the **Windows x64 ZIP** or **Linux x64 tar.xz** from the [latest release](https://github.com/hazlema/moongen/releases/latest). Extract it to a writable folder and open a terminal inside `MoonGen`.
+Download the **Windows x64 ZIP** or **Linux x64 tar.xz** from the [latest release](https://github.com/hazlema/moongen/releases/latest). Extract the whole archive and keep the files together. If you already use **v0.1.0**, [keep your current library when upgrading](#upgrade-from-v010). The [browser interface](#browser-interface) is still available.
+
+### Desktop window
+
+1. Open **MoonGen.exe** on Windows or **MoonGen** on Linux. The first screen shows the data folder and its available space. Click the folder name to see the full path.
+2. Choose **NVIDIA GPU** for CUDA or **CPU** for slower drawing on other machines. Select **Set up MoonGen** to start the downloads.
+3. Leave the window open. MoonGen installs a private Python 3.12 environment and PyTorch, then checks for FLUX.2 Klein in your Hugging Face cache. A new model download is about 16 GB, plus space for Python, packages and artwork. You can stop setup and resume later.
+4. Studio opens in the same window. When the light beside **FLUX.2 Klein** turns green, enter a concept and click **Start fresh**. Later launches check the installation offline and go straight to Studio.
+
+![MoonGen first run with device selection and an interactive example mashup](docs/screenshots/setup.png)
+
+The desktop window uses WebKitGTK 4.1 and GTK 3 on Linux, or the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) on Windows. The included [uv](https://github.com/astral-sh/uv) installer leaves your system Python and PATH alone. Close MoonGen when a round is finished to stop its local server. PNG and ZIP exports go to Downloads.
+
+**Your files** live in `~/.local/share/studio.moongen.desktop` on Linux or `%LOCALAPPDATA%\studio.moongen.desktop` on Windows by default. The desktop window reuses an existing MoonGen environment or library next to the executable when upgrading in place. Back up `out/` and `gallery/` together. Model weights stay in the shared Hugging Face cache.
+
+- To change devices or repair the installation, close MoonGen and run `./MoonGen --setup` on Linux or `.\MoonGen.exe --setup` in PowerShell. Setup waits for your confirmation.
+- For a custom data folder, set `MOONGEN_HOME` to an absolute path before starting MoonGen. You can also use this setting to point the browser launcher at a desktop installation. Close the other window or server before opening the same library.
+- The desktop server uses a private path on `127.0.0.1:8796`. Set `MOONGEN_DESKTOP_PORT` to another unused port if necessary. The browser interface below uses its own address.
+
+### Browser interface
+
+The original browser launchers are included. For manual setup, open a terminal in the extracted, writable `MoonGen` folder.
 
 - Install **64-bit Python 3.12** with `venv` and `pip`. The downloads contain the app, launchers and examples. Setup installs the Python packages in `.venv` and downloads about 16 GB of model files into your Hugging Face cache. Allow extra space for packages and artwork.
 - The default setup uses **NVIDIA CUDA**. We tested it on a 16 GB GeForce RTX 4080 SUPER. For another GPU or a machine without one, append `--cpu` to the setup command. This slower mode is remembered for future launches.
 
-### Windows PowerShell
+#### Windows PowerShell
 
 ```powershell
 py -3.12 setup_moongen.py
@@ -31,7 +52,7 @@ py -3.12 setup_moongen.py
 
 If PowerShell blocks scripts, start the server with `.\.venv\Scripts\python.exe server.py` instead. If your Python 3.12 installation uses `python`, use it in place of `py -3.12`.
 
-### Linux
+#### Linux
 
 ```bash
 python3.12 setup_moongen.py
@@ -51,13 +72,21 @@ Open **[127.0.0.1:8795](http://127.0.0.1:8795)** in your browser. When the green
 
 </details>
 
+## Upgrade from v0.1.0
+
+1. Finish any active round, stop the old server and back up `out/` and `gallery/` together.
+2. Extract the new archive separately. Copy the **contents** of its `MoonGen` folder into your existing MoonGen folder, replacing the app files. Leave `.venv/`, `out/` and `gallery/` in place. The new executable should sit beside `server.py`.
+3. Open **MoonGen** or **MoonGen.exe**. MoonGen checks the existing environment and model cache offline. If anything is missing, the window guides you through setup.
+
+If you prefer to keep the two app folders separate, set `MOONGEN_HOME` to the absolute path of the old MoonGen folder before launching the new executable. Use only one copy at a time.
+
 ## Upgrade from Breed
 
-MoonGen is the new name for Breed. The former **Breed** mode is now **Mix**. The history format, recipes, gallery and default port are unchanged.
+MoonGen is the new name for Breed. The former **Breed** mode is now **Mix**. The history format, recipes, gallery and browser port are unchanged.
 
 1. Stop the old server. Back up both `out/` and `gallery/`. They hold your images, settings, references and recipes.
 2. If you extracted a new copy, copy those two folders into it **before the first launch**. Keep the backup and avoid overwriting an existing library. If you pulled the rename into your current checkout, leave the folders where they are.
-3. Run setup in the new folder. Model files already present in your user cache can be reused. Check the history limit in Settings before generating new rounds.
+3. Open MoonGen or run browser setup in the new folder. Model files already present in your user cache can be reused. Check the history limit in Settings before generating new rounds.
 
 ## Try the mashup
 
@@ -108,7 +137,7 @@ Online search is **off by default**. When enabled with **Use photos**, MoonGen s
 
 Paste a replacement key or click **Remove**, then **Save settings**. Turning search off keeps the key for later. See [Pexafy’s quickstart](https://docs.pexafy.com/quickstart) for account setup.
 
-MoonGen stores new keys at `~/.config/moongen/pexafy.key` on Linux or `%USERPROFILE%\.config\moongen\pexafy.key` on Windows. `XDG_CONFIG_HOME` overrides the configuration folder. MoonGen also recognizes an existing key in the app folder or the old `breed` profile. If you moved to a fresh install, you can paste the key again in Settings. Keep keys out of shared files.
+MoonGen stores new keys at `~/.config/moongen/pexafy.key` on Linux or `%USERPROFILE%\.config\moongen\pexafy.key` on Windows. `XDG_CONFIG_HOME` overrides the configuration folder. MoonGen also recognizes an existing key in the data folder or the old `breed` profile. If you moved to a fresh install, you can paste the key again in Settings. Keep keys out of shared files.
 
 </details>
 
@@ -132,8 +161,13 @@ Press **1–4** to pick from the newest round, **Enter** to generate, and **?** 
 
 Click the MoonGen logo or choose **Settings → About MoonGen** for the version, MoonTools links and credits. Click the sky to make the cow jump back.
 
-Choose **Settings → Check for updates** for a manual check. Daily checks are off by default. If enabled, the first launch each day requests a small version file from GitHub. GitHub receives your IP address and counts downloads. MoonGen sends no images, prompts, keys or device ID. Install updates manually using the same backup steps as an upgrade from Breed.
+Choose **Settings → Check for updates** for a manual check. Daily checks are off by default. If enabled, the first launch each day requests a small version file from GitHub. GitHub receives your IP address and counts downloads. MoonGen sends no images, prompts, keys or device ID. Before installing an update, [back up your library](#upgrade-from-v010).
 
 ## Development
 
-Run `python tools/release.py` with Python 3.12 to build and verify both platform archives, their SHA-256 files and `moongen-version.json` in `dist/releases/`. The build uses an explicit file list. `python -m unittest discover -s tests -v` exercises the server and extracted package with NumPy and Pillow, without loading a model. `python tools/usage.py` reads public GitHub download counts.
+Use Python 3.12 and stable Rust. On Linux install the GTK 3 and WebKitGTK 4.1 development packages. The [release workflow](.github/workflows/release.yml) lists the build dependencies for each runner.
+
+- Run `python tools/release.py --desktop linux-x64` on Linux or `python tools/release.py --desktop windows-x64` on Windows. Linux can also cross-compile with the Rust `x86_64-pc-windows-gnu` target and MinGW on PATH.
+- Builds use the locked Rust dependencies and verify the pinned uv wheel before extracting it. The packager checks the server, Cargo and Tauri versions, then verifies each file and checksum in `dist/releases/`. Pass `--verify` with the same target to check a build again. Running without `--desktop` creates both browser-only archives.
+- Run `python -m unittest discover -s tests -v` with NumPy and Pillow. Set `MOONGEN_TEST_WINDOW=1` after building to open the extracted desktop application in a temporary profile. On Linux use `xvfb-run -a` and install `xdotool` for this check. Tests need no GPU or model download.
+- The release workflow builds the two applications separately and prepares a draft on a matching version tag. `python tools/usage.py` reads public GitHub download counts.

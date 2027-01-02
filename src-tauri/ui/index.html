@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MoonGen</title>
+  <link rel="preload" href="./assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./setup.css">
+  <script defer src="./setup.js"></script>
+</head>
+<body>
+  <aside aria-label="An example mashup made in MoonGen">
+    <figure>
+      <img id="art" width="512" height="512" src="./assets/wicker-sea-dragon.png" alt="Woven pony with a curled tail, coral fin and tiny village on its back">
+      <figcaption id="caption" aria-live="polite">Wicker sea dragon</figcaption>
+    </figure>
+    <div class="recipe" role="group" aria-label="Preview the source images and the result">
+      <button type="button" aria-label="Sea dragon" aria-pressed="false"><img src="./assets/sea-dragon.png" alt="A teal dragon in a nest among mushrooms"><span>Sea dragon</span></button>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+      <button type="button" aria-label="Willow pony" aria-pressed="false"><img src="./assets/willow-pony.png" alt="A golden wicker pony carrying a village"><span>Willow pony</span></button>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+      <button type="button" aria-label="Wicker sea dragon" aria-pressed="true"><img src="./assets/wicker-sea-dragon.png" alt="Woven pony with a curled tail, coral fin and tiny village on its back"><span>Result</span></button>
+    </div>
+  </aside>
+  <main>
+    <div class="panel">
+      <header>
+        <img width="42" height="42" src="./assets/mark.svg" alt="">
+        <img width="147" src="./assets/wordmark.svg" alt="MoonGen">
+      </header>
+      <div role="status">
+        <h1 id="title">Opening MoonGen</h1>
+        <p id="message">Checking your installation…</p>
+      </div>
+      <form id="options" hidden>
+        <fieldset>
+          <legend>Drawing device</legend>
+          <label>
+            <input name="device" type="radio" value="gpu" required>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5v14m0-12h19v10H2m4 0v2h8v-2M5 10h4m-4 4h4"/><circle cx="15.5" cy="12" r="3"/></svg>
+            <span><b>NVIDIA GPU</b><small id="gpuDetail">Faster drawing with CUDA</small></span>
+          </label>
+          <label>
+            <input name="device" type="radio" value="cpu" required>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg>
+            <span><b>CPU</b><small>Slower, works without a graphics card</small></span>
+          </label>
+        </fieldset>
+        <p class="download">Setup installs a private copy of Python and the drawing engine. The FLUX.2 Klein model adds about 16 GB unless it’s already cached.</p>
+        <div class="storage">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V6q0-2 2-2h5l2 3h7q2 0 2 2v9q0 2-2 2H5q-2 0-2-2zm0 2h18"/></svg>
+          <span id="folder" tabindex="0"></span>
+          <span id="free"></span>
+        </div>
+        <button id="start" class="primary" type="submit">
+          <span id="action">Set up MoonGen</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+        </button>
+      </form>
+      <div id="progress" hidden>
+        <ol>
+          <li id="python">Install Python 3.12</li>
+          <li id="torch">Set up PyTorch</li>
+          <li id="packages">Install the drawing engine</li>
+          <li id="model">Prepare FLUX.2 Klein <span id="bytes"></span></li>
+          <li id="verify">Check the installation</li>
+        </ol>
+        <button id="stop" class="secondary" type="button">Stop setup</button>
+      </div>
+      <div id="opening" aria-hidden="true"><span></span></div>
+      <p id="fault" role="alert" hidden></p>
+    </div>
+  </main>
+</body>
+</html>

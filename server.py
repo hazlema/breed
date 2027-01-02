@@ -4,6 +4,7 @@ Run .\\run.ps1 in PowerShell or ./run.sh in Bash, then open http://127.0.0.1:879
 Images and their recipes are kept in out/ (log.jsonl has the family tree, rounds.jsonl what each round asked for).
 The history keeps the newest pictures (100 unless changed on the page); saved ones stay in gallery/ for good.
 """
+import contextlib
 import io
 import itertools
 import json
@@ -27,7 +28,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 
 def option(name, default=None):
@@ -38,10 +39,12 @@ def option(name, default=None):
 PORT = int(option("PORT", 8795))
 SIZE = 512
 TOKENS = 256          # prompt padding; the default 512 is slower on the CPU
-HERE = Path(__file__).parent
+HERE = Path(__file__).resolve().parent
+HOME = Path(os.environ.get("MOONGEN_HOME") or HERE).resolve()
+DESKTOP = os.environ.get("MOONGEN_DESKTOP") == "1"
 CPU = bool(option("CPU", (Path(sys.prefix) / "moongen-cpu").is_file()))
 DEVICE = "cpu" if CPU else "cuda"
-OUT = HERE / "out"
+OUT = HOME / "out"
 PHOTOS = OUT / "photos"
 PHOTOS.mkdir(parents=True, exist_ok=True)
 
@@ -86,7 +89,7 @@ CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "m
 KEY_FILES = {}
 for provider in ("Pexafy", "Pixabay", "Pexels"):
     filename = provider.lower() + ".key"
-    candidates = [HERE / filename, CONFIG / filename, CONFIG.parent / "breed" / filename]
+    candidates = [HOME / filename, CONFIG / filename, CONFIG.parent / "breed" / filename]
     KEY_FILES[provider] = next((p for p in candidates if p.is_file()), CONFIG / filename)
 MEMORY = OUT / "photos.json"         # remembered searches, so repeats never cost a request
 resting = {}                         # source -> time we may ask it again
@@ -384,7 +387,7 @@ END = " One single unified picture, no collage, no split screen, no text."
 PLAIN = " Isolated on a plain flat white background: no scenery, no props, no ground shadow."
 
 
-GALLERY = HERE / "gallery"            # saved favourites: copies with readable names, plus gallery.json
+GALLERY = HOME / "gallery"            # saved favourites: copies with readable names, plus gallery.json
 GALLERY.mkdir(exist_ok=True)
 gallery = json.loads((GALLERY / "gallery.json").read_text()) if (GALLERY / "gallery.json").exists() else {}
 gallery_lock = threading.Lock()
@@ -985,11 +988,33 @@ class Handler(BaseHTTPRequestHandler):
                 and (origin is None or origin == "http://" + host)
                 and self.headers.get("Sec-Fetch-Site") in (None, "same-origin", "none"))
 
+    def app_request(self):
+        # Every desktop launch has a fresh, unguessable URL. Never expose a setup
+        # command or credentials to the loopback server.
+        prefix = getattr(self.server, "desktop_prefix", None)
+        if not prefix:
+            return True
+        if (not self.path.startswith(prefix)
+                or self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}"
+                or (self.command == "POST" and not self.local_request())):
+            self.close_connection = True
+            self.send(404, {"error": "Not found"})
+            return False
+        self.path = self.path[len(prefix) - 1:]
+        return True
+
     def send(self, code, body, ctype="application/json", headers=None):
         if not isinstance(body, bytes):
             body = json.dumps(body).encode()
         self.send_response(code)
         self.send_header("Content-Type", ctype)
+        if self.close_connection:
+            self.send_header("Connection", "close")
+        self.send_header("Referrer-Policy", "no-referrer")
+        if getattr(self.server, "desktop_prefix", None):
+            self.send_header("X-Frame-Options", "DENY")
+            if "Cache-Control" not in (headers or {}):
+                self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
         for k, v in (headers or {}).items():
             self.send_header(k, v)
@@ -1003,6 +1028,8 @@ class Handler(BaseHTTPRequestHandler):
         return self.send(200, f.read_bytes(), "image/png", h)
 
     def do_GET(self):
+        if not self.app_request():
+            return
         path, _, query = self.path.partition("?")
         args = urllib.parse.parse_qs(query)
         if path == "/search":
@@ -1021,6 +1048,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(404, {"error": "Photo unavailable"})
         if path == "/":
             page = (HERE / "index.html").read_bytes().replace(b"{{VERSION}}", VERSION.encode())
+            if getattr(self.server, "desktop_prefix", None):
+                page = page.replace(b"<html ", b"<html data-desktop ", 1)
             page = page.replace(b"<!--cow-->", (HERE / "brand/cow.svg").read_bytes())
             return self.send(200, page, "text/html; charset=utf-8")
         if path == "/favicon.ico":
@@ -1054,6 +1083,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send(404, {"error": "Not found"})
 
     def do_POST(self):
+        if not self.app_request():
+            return
         size = int(self.headers.get("Content-Length", 0))
         if size > 30_000_000:
             self.close_connection = True
@@ -1137,7 +1168,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send(200, {"gen": gen})
 
 
-if __name__ == "__main__":
+def load_history():
     if (OUT / "log.jsonl").exists():
         for line in open(OUT / "log.jsonl"):
             r = json.loads(line)
@@ -1154,13 +1185,61 @@ if __name__ == "__main__":
             rounds[r["gen"]] = r["req"]
     trim()
     bump()
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    server.daemon_threads = True
-    threading.Thread(target=worker, daemon=True).start()
-    print(f"MoonGen v{VERSION}  http://127.0.0.1:{PORT}", flush=True)
+
+
+@contextlib.contextmanager
+def library_lock():
+    # The desktop parent has this same file locked from setup through shutdown.
+    if DESKTOP:
+        yield
+        return
+    handle = None
     try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        server.server_close()
+        handle = (HOME / ".moongen.lock").open("a+b")
+        if os.name == "nt":
+            import msvcrt
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as exc:
+        if handle is not None:
+            handle.close()
+        raise SystemExit("Cannot lock the library. Close any other MoonGen window or server and check folder permissions.") from exc
+    with handle:
+        yield
+
+
+def serve():
+    # Reserve the port before opening history. A second launch must never
+    # start another worker or trim history belonging to the running app.
+    try:
+        httpd = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    except OSError:
+        if DESKTOP:
+            print("MOONGEN_STAGE port_busy", flush=True)
+        raise
+    with httpd, library_lock():
+        load_history()
+        prefix = "/"
+        if DESKTOP:
+            prefix = httpd.desktop_prefix = f"/{uuid.uuid4().hex}/"
+
+            def watch_parent():
+                # The launcher is the only writer. EOF also covers a crashed window.
+                sys.stdin.buffer.read()
+                httpd.shutdown()
+
+            threading.Thread(target=watch_parent, daemon=True).start()
+        threading.Thread(target=worker, daemon=True).start()
+        url = f"http://127.0.0.1:{httpd.server_port}{prefix}"
+        print("MOONGEN_URL" if DESKTOP else f"MoonGen v{VERSION}", url, flush=True)
+        try:
+            httpd.serve_forever(poll_interval=0.2)
+        except KeyboardInterrupt:
+            pass
+
+
+if __name__ == "__main__":
+    serve()

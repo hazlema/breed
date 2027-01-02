@@ -88,3 +88,16 @@ htmlcov/
 *~
 .DS_Store
 Thumbs.db
+
+# Native launcher build products
+/src-tauri/target/
+/src-tauri/gen/
+/src-tauri/ui/assets/
+/runtime/
+/.moongen.lock
+/.moongen-installing
+/python/
+/MoonGen
+/MoonGen.exe
+/WebView2Loader.dll
+/NATIVE-NOTICES.txt

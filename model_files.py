@@ -6,11 +6,12 @@ MODEL = "black-forest-labs/FLUX.2-klein-4B"
 COMPONENTS = ["model_index.json", "scheduler/*", "text_encoder/*", "tokenizer/*", "transformer/*", "vae/*"]
 
 
-def model_path(download=False):
+def model_path(download=False, progress=None):
     from huggingface_hub import snapshot_download
 
     # An unfiltered lookup would also require the alternate checkpoint and sample photos.
-    root = Path(snapshot_download(MODEL, allow_patterns=COMPONENTS, local_files_only=not download))
+    extra = {"tqdm_class": progress} if progress else {}
+    root = Path(snapshot_download(MODEL, allow_patterns=COMPONENTS, local_files_only=not download, **extra))
     needed = ["model_index.json", "scheduler/scheduler_config.json", "tokenizer/tokenizer.json",
               "text_encoder/config.json", "transformer/config.json", "vae/config.json"]
     for folder in ("text_encoder", "transformer", "vae"):
