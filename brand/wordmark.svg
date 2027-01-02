@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1031" height="170" viewBox="0 0 1031 170">
+<title>MoonGen wordmark</title>
+<g aria-label="Name" transform="translate(4 4) scale(1)">
+<g aria-label="MoonGen lettering">
+<path aria-label="M" transform="translate(0 0)" d="M0 8Q0 1 7 1H40Q44 1 47 6L89 72L131 5Q134 1 138 1H171Q178 1 178 8V151Q178 158 171 158H143Q136 158 136 151V68L99 126Q97 130 92 130H85Q81 130 78 126L42 68V151Q42 158 35 158H7Q0 158 0 151Z" fill="#F7F6FF" fill-rule="evenodd"/>
+<path aria-label="o" transform="translate(188 0)" d="M0 98a66 63.5 0 1 0 132 0a66 63.5 0 1 0 -132 0M40.5 98a25.5 26 0 1 0 51 0a25.5 26 0 1 0 -51 0" fill="#F7F6FF" fill-rule="evenodd"/>
+<path aria-label="o" transform="translate(327 0)" d="M0 98a66 63.5 0 1 0 132 0a66 63.5 0 1 0 -132 0M40.5 98a25.5 26 0 1 0 51 0a25.5 26 0 1 0 -51 0" fill="#F7F6FF" fill-rule="evenodd"/>
+<path aria-label="n" transform="translate(468 0)" d="M0 44Q0 37 7 37H34Q41 37 41 44V51Q55 34.5 77 34.5C105 34.5 122.5 53 122.5 84V151Q122.5 158 115.5 158H88Q81 158 81 151V93Q81 72 62 72Q41 72 41 94V151Q41 158 34 158H7Q0 158 0 151Z" fill="#F7F6FF" fill-rule="evenodd"/>
+<path aria-label="G" transform="translate(600.5 0)" d="M84 0C112 0 133 7 150 23Q155 28 150 33L132 55Q128 60 122 55C111 45 100 40 85 40C61 40 44 58 44 81C44 105 61 123 86.5 123Q106.5 123 119.5 114V100H93.5Q87 100 87 93.5V74.5Q87 68 93.5 68H153Q160 68 160 75V130Q160 135 155 139C137 153 113 161.5 84 161.5C36 161.5 0 128.5 0 81C0 34.5 36 0 84 0Z" fill="#F7F6FF" fill-rule="evenodd"/>
+<path aria-label="e" transform="translate(767.5 0)" d="M65.5 161.5C26 161.5 0 136 0 98C0 62 27 34.5 63 34.5C104 34.5 124 65 124 100V103.5Q124 110 117.5 110H40Q44.5 129.5 66.5 129.5C77.5 129.5 85 126.5 93 120Q97.5 116.5 102 120.5L115 132Q120 136.5 115 141.5C102 155 86.5 161.5 65.5 161.5Z M39 86.5H85.5C84 73.5 76 65 62.5 65C50.5 65 42 72 39 86.5Z" fill="#F7F6FF" fill-rule="evenodd"/>
+<path aria-label="n" transform="translate(900.5 0)" d="M0 44Q0 37 7 37H34Q41 37 41 44V51Q55 34.5 77 34.5C105 34.5 122.5 53 122.5 84V151Q122.5 158 115.5 158H88Q81 158 81 151V93Q81 72 62 72Q41 72 41 94V151Q41 158 34 158H7Q0 158 0 151Z" fill="#F7F6FF" fill-rule="evenodd"/>
+</g>
+</g>
+</svg>

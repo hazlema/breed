@@ -1,4 +1,4 @@
-"""Breed images with local FLUX.2 Klein: breed, restyle, style sweeps, turnarounds, poses and expressions.
+"""MoonGen with local FLUX.2 Klein: mix, restyle, style sweeps, turnarounds, poses and expressions.
 
 Run .\\run.ps1 in PowerShell or ./run.sh in Bash, then open http://127.0.0.1:8795
 Images and their recipes are kept in out/ (log.jsonl has the family tree, rounds.jsonl what each round asked for).
@@ -12,6 +12,7 @@ import queue
 import random
 import re
 import shutil
+import sys
 import tempfile
 import threading
 import time
@@ -26,12 +27,19 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps
 
-PORT = int(os.environ.get("BREED_PORT", 8795))
-MODEL = "black-forest-labs/FLUX.2-klein-4B"
+VERSION = "0.1.0"
+
+
+def option(name, default=None):
+    # Existing launchers and saved environments can keep their old names.
+    return os.environ.get("MOONGEN_" + name, os.environ.get("BREED_" + name, default))
+
+
+PORT = int(option("PORT", 8795))
 SIZE = 512
 TOKENS = 256          # prompt padding; the default 512 is slower on the CPU
 HERE = Path(__file__).parent
-CPU = bool(os.environ.get("BREED_CPU"))      # slow, but needs no GPU: for testing beside a running copy
+CPU = bool(option("CPU", (Path(sys.prefix) / "moongen-cpu").is_file()))
 DEVICE = "cpu" if CPU else "cuda"
 OUT = HERE / "out"
 PHOTOS = OUT / "photos"
@@ -74,11 +82,12 @@ state = {"ready": False, "error": None, "v": 0}
 PHOTO_HOSTS = {"pixabay.com", "cdn.pixabay.com", "images.pexels.com", "images.unsplash.com", "api.openverse.org",
                "upload.wikimedia.org", "thumb.wikimedia.org"}
 # New keys live outside the app. Keep using existing per-installation files in place.
-CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "breed"
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "moongen"
 KEY_FILES = {}
 for provider in ("Pexafy", "Pixabay", "Pexels"):
-    legacy = HERE / (provider.lower() + ".key")
-    KEY_FILES[provider] = legacy if legacy.is_file() else CONFIG / legacy.name
+    filename = provider.lower() + ".key"
+    candidates = [HERE / filename, CONFIG / filename, CONFIG.parent / "breed" / filename]
+    KEY_FILES[provider] = next((p for p in candidates if p.is_file()), CONFIG / filename)
 MEMORY = OUT / "photos.json"         # remembered searches, so repeats never cost a request
 resting = {}                         # source -> time we may ask it again
 search_lock = threading.Lock()
@@ -137,7 +146,7 @@ def save_pexafy_key(key):
 def fetch(url, headers=None):
     if not settings["online"]:
         raise ValueError("Online image search is off.")
-    req = urllib.request.Request(url, headers={"User-Agent": "Breed/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": f"MoonGen/{VERSION}"})
     for name, value in (headers or {}).items():
         req.add_unredirected_header(name, value)
     with urllib.request.urlopen(req, timeout=12) as res:
@@ -201,7 +210,7 @@ def make_refs(q):
     if not made.get(q):
         done = queue.Queue()
         jobs.put(("refs", q, done))
-        made[q] = done.get(timeout=int(os.environ.get("BREED_REF_WAIT", 60)))
+        made[q] = done.get(timeout=int(option("REF_WAIT", 60)))
         with search_lock:
             photos.update({p["id"]: p for p in made[q]})
             remember()
@@ -352,7 +361,7 @@ STYLES = {
     "Blueprint": "a technical blueprint: fine white line drawing on deep blue paper",
 }
 SHAPES = {"square": (512, 512), "portrait": (512, 768), "landscape": (768, 512)}
-MAKES = {"breed": "Breed", "restyle": "Restyle", "sweep": "Style sweep", "turnaround": "Turnaround", "poses": "Poses",
+MAKES = {"breed": "Mix", "restyle": "Restyle", "sweep": "Style sweep", "turnaround": "Turnaround", "poses": "Poses",
          "expressions": "Expressions"}
 TURNS = [("front view", "Front view: standing straight, facing the viewer, arms relaxed a little away from the body."),
          ("three-quarter view", "Three-quarter view: body turned 45 degrees to the side, standing straight."),
@@ -609,7 +618,7 @@ def recipe(r):
                     for label, how in random.sample(EXPRESSIONS, 4)]
         return [(label, same + how + PLAIN + s + END, [(first, SIZE)]) for label, how in kids]
 
-    # Breed. Klein copies the first parent's composition unless told otherwise, so every child gets a new view.
+    # Mix. Klein copies the first parent's composition unless told otherwise, so every child gets a new view.
     s = touches(r, look)
 
     def blend(order, view):
@@ -795,13 +804,9 @@ def gallery_zip(ids):
     return buf.getvalue()
 
 
-def warm_cache():
-    """Read the text encoder straight through; otherwise it trickles in from disk during the first render."""
-    from huggingface_hub import try_to_load_from_cache
-    config = try_to_load_from_cache(MODEL, "text_encoder/config.json")
-    if not isinstance(config, str):
-        return
-    for f in sorted(Path(config).parent.glob("*.safetensors")):
+def warm_cache(model):
+    """Read the text encoder straight through before the first render."""
+    for f in sorted((model / "text_encoder").glob("*.safetensors")):
         with open(f, "rb", buffering=0) as h:
             while h.read(16 << 20):
                 pass
@@ -813,13 +818,15 @@ def worker():
         os.environ["HF_HUB_OFFLINE"] = "1"
         import torch
         from diffusers import Flux2KleinPipeline
+        from model_files import model_path
         torch.set_num_threads(16)
         if not CPU and not torch.cuda.is_available():
-            cpu_command = r".\run.ps1 -Cpu" if os.name == "nt" else "BREED_CPU=1 ./run.sh"
+            cpu_command = r".\run.ps1 -Cpu" if os.name == "nt" else "MOONGEN_CPU=1 ./run.sh"
             raise RuntimeError(f"CUDA is unavailable. Use {cpu_command} for CPU mode or install CUDA-enabled PyTorch.")
-        warm_cache()
-        pipe = Flux2KleinPipeline.from_pretrained(MODEL, torch_dtype=torch.bfloat16, local_files_only=True)
-        if os.environ.get("BREED_LOWVRAM"):   # slow; only for testing beside another copy
+        model = model_path()
+        warm_cache(model)
+        pipe = Flux2KleinPipeline.from_pretrained(str(model), torch_dtype=torch.bfloat16, local_files_only=True)
+        if not CPU and option("LOWVRAM"):   # slow; only for testing beside another copy
             torch.cuda.set_per_process_memory_fraction(0.095)
             pipe.transformer.enable_group_offload(onload_device=torch.device("cuda"), offload_device=torch.device("cpu"),
                                                   offload_type="block_level", num_blocks_per_group=1)
@@ -933,13 +940,40 @@ ID = r"([0-9a-f]{12})"
 UI_ASSETS = {
     "/ui.css": "text/css; charset=utf-8",
     "/ui.js": "text/javascript; charset=utf-8",
-    "/breed.svg": "image/svg+xml",
+    "/brand/favicon.svg": "image/svg+xml",
+    "/brand/mark.svg": "image/svg+xml",
+    "/brand/wordmark.svg": "image/svg+xml",
+    "/brand/moontools.css": "text/css; charset=utf-8",
+    "/brand/moontools.js": "text/javascript; charset=utf-8",
+    "/updates.js": "text/javascript; charset=utf-8",
     "/dm-sans.woff2": "font/woff2",
 }
 
 
+def latest_version(daily):
+    # Use fixed public endpoints. No library, settings or request data leaves the machine.
+    url = ("https://github.com/hazlema/moongen/releases/latest/download/moongen-version.json" if daily
+           else "https://api.github.com/repos/hazlema/moongen/releases/latest")
+    req = urllib.request.Request(url, headers={"User-Agent": f"MoonGen/{VERSION}"})
+    with urllib.request.urlopen(req, timeout=8) as res:
+        payload = json.loads(res.read(256 * 1024))
+    if not isinstance(payload, dict) or payload.get("draft") or payload.get("prerelease"):
+        raise ValueError("No stable release")
+    tag = payload.get("tag_name")
+    if not isinstance(tag, str) or not re.fullmatch(r"v(0|[1-9][0-9]{0,8})(\.(0|[1-9][0-9]{0,8})){2}", tag):
+        raise ValueError("Invalid release tag")
+    return {"tag_name": tag}
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+
+    def handle(self):
+        # A tab reload can close a keep-alive socket while the server is polling.
+        try:
+            super().handle()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def log_message(self, *a):
         pass
@@ -973,7 +1007,7 @@ class Handler(BaseHTTPRequestHandler):
         args = urllib.parse.parse_qs(query)
         if path == "/search":
             if not self.local_request():
-                return self.send(403, {"error": "Open Breed on localhost to search."})
+                return self.send(403, {"error": "Open MoonGen on localhost to search."})
             q = args.get("q", [""])[0]
             try:
                 return self.send(200, {"photos": search(q)})
@@ -986,7 +1020,11 @@ class Handler(BaseHTTPRequestHandler):
             except (OSError, ValueError):
                 return self.send(404, {"error": "Photo unavailable"})
         if path == "/":
-            return self.send(200, (HERE / "index.html").read_bytes(), "text/html; charset=utf-8")
+            page = (HERE / "index.html").read_bytes().replace(b"{{VERSION}}", VERSION.encode())
+            page = page.replace(b"<!--cow-->", (HERE / "brand/cow.svg").read_bytes())
+            return self.send(200, page, "text/html; charset=utf-8")
+        if path == "/favicon.ico":
+            return self.send(200, (HERE / "brand/favicon.ico").read_bytes(), "image/x-icon")
         if path in UI_ASSETS:
             return self.send(200, (HERE / path[1:]).read_bytes(), UI_ASSETS[path])
         if path == "/state":
@@ -1012,7 +1050,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/gallery.zip":
             ids = [i for i in args.get("ids", [""])[0].split(",") if i]
             return self.send(200, gallery_zip(ids), "application/zip",
-                             {"Content-Disposition": 'attachment; filename="breed-gallery.zip"'})
+                             {"Content-Disposition": 'attachment; filename="moongen-gallery.zip"'})
         self.send(404, {"error": "Not found"})
 
     def do_POST(self):
@@ -1033,6 +1071,14 @@ class Handler(BaseHTTPRequestHandler):
             req = json.loads(raw)
         except ValueError:
             return self.send(400, {"error": "That request wasn't readable."})
+        if self.path in ("/updates", "/updates/daily"):
+            if not self.local_request():
+                return self.send(403, {"error": "Open MoonGen on localhost to check for updates."})
+            try:
+                release = latest_version(self.path == "/updates/daily")
+            except (OSError, ValueError):
+                return self.send(502, {"error": "Could not check for updates."})
+            return self.send(200, release)
         if self.path in ("/save", "/unsave"):
             try:
                 pid = str(req["id"])
@@ -1062,7 +1108,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"ok": True})
         if self.path == "/settings":
             if not self.local_request():
-                return self.send(403, {"error": "Open Breed on localhost to change settings."})
+                return self.send(403, {"error": "Open MoonGen on localhost to change settings."})
             try:
                 return self.send(200, update_settings(req))
             except ValueError as e:
@@ -1086,7 +1132,7 @@ class Handler(BaseHTTPRequestHandler):
         except Nope as e:
             return self.send(400, {"error": str(e)})
         except Exception as e:
-            print("breed:", repr(e), flush=True)
+            print("MoonGen:", repr(e), flush=True)
             return self.send(400, {"error": "Needs a concept and at most 4 finished parents."})
         self.send(200, {"gen": gen})
 
@@ -1111,7 +1157,7 @@ if __name__ == "__main__":
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     server.daemon_threads = True
     threading.Thread(target=worker, daemon=True).start()
-    print(f"http://127.0.0.1:{PORT}", flush=True)
+    print(f"MoonGen v{VERSION}  http://127.0.0.1:{PORT}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

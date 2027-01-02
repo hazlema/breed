@@ -1,4 +1,5 @@
-'use strict'
+import {mountAbout} from './brand/moontools.js'
+import {initUpdates} from './updates.js'
 
 const $ = id => document.getElementById(id)
 function el(tag, cls, text) {
@@ -101,7 +102,7 @@ function photo(p) {
 }
 const smooth = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
 const mobile = matchMedia('(max-width: 880px)')
-const MAKES = {breed:'Breed', restyle:'Restyle', sweep:'Style sweep', turnaround:'Turnaround', poses:'Poses', expressions:'Expressions', big:'2×'}
+const MAKES = {breed:'Mix', restyle:'Restyle', sweep:'Style sweep', turnaround:'Turnaround', poses:'Poses', expressions:'Expressions', big:'2×'}
 const GO = {restyle:'Restyle', sweep:'Sweep styles', turnaround:'Make turnaround', poses:'Make poses', expressions:'Make faces'}
 const HELP = {
   breed: 'Start with a concept, vary one image or combine up to four picks from history and the gallery.',
@@ -136,7 +137,7 @@ function flash(message) {
   }
 }
 
-const connectionError = 'Can’t reach Breed. Restart with .\\run.ps1 in PowerShell or ./run.sh in Bash.'
+const connectionError = 'Can’t reach MoonGen. Restart with .\\run.ps1 in PowerShell or ./run.sh in Bash.'
 async function api(path, body, onError = flash) {
   try {
     const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)})
@@ -407,7 +408,7 @@ function updateGallery(action, id, changes = {}) {
     // Resolve each toggle after the previous click has finished, even on a slow save.
     const remove = action === 'remove' || (action === 'toggle' && id in gallery)
     if (remove && byId[id]?.hidden && !changes.deleteLast) {
-      confirmAction('Delete this image?', 'It has already left your history. Removing it from the gallery deletes the last copy in Breed.',
+      confirmAction('Delete this image?', 'It has already left your history. Removing it from the gallery deletes the last copy in MoonGen.',
         'Delete image', () => updateGallery('remove', id, {deleteLast:true}))
       return false
     }
@@ -711,7 +712,7 @@ function removeFromViewer(id) {
 $('vrm').onclick = () => {
   const id = currentId(), saved = id in gallery
   confirmAction(saved ? 'Remove from history?' : 'Delete image?',
-    saved ? 'This image will stay in your gallery.' : 'This permanently deletes the image from Breed.',
+    saved ? 'This image will stay in your gallery.' : 'This permanently deletes the image from MoonGen.',
     saved ? 'Remove' : 'Delete', async () => {
       if (!await forget({ids:[id]})) return
       removeFromViewer(id)
@@ -987,11 +988,11 @@ function updateControls() {
   $('plain').disabled = SHEETS.includes(m)
   $('plain').checked = SHEETS.includes(m) || localStorage.getItem('plain') === '1'
   $('goText').textContent = uploading ? 'Adding photos…' : submitting ? 'Starting…' : m !== 'breed' ? GO[m] :
-    n > 1 ? 'Breed ' + n : n ? 'Vary this one' : 'Start fresh'
+    n > 1 ? 'Mix ' + n : n ? 'Vary this one' : 'Start fresh'
   $('go').disabled = submitting || uploading > 0 || !ready || (m !== 'breed' && !n)
   let hint = ''
   if (!ready) hint = modelError || 'Loading the Klein model…'
-  else if (m === 'breed') hint = n ? countText(n,'image') + ' picked out of 4' : 'Pick up to 4 images to breed together.'
+  else if (m === 'breed') hint = n ? countText(n,'image') + ' picked out of 4' : 'Pick up to 4 images to mix together.'
   else if (!n) hint = 'Pick an image in history or the gallery.'
   else if (m === 'restyle' && n > 1) hint = 'Image 1 keeps its drawing. The other picks lend their style.'
   else if (n > 1) hint = 'Only the first pick is used for this mode.'
@@ -1040,8 +1041,8 @@ function keyHint() {
   $('removeKey').textContent = removingKey ? 'Undo' : 'Remove'
   $('keyInfo').textContent = removingKey ? 'Save settings to remove this key from your computer.' :
     hasPexafyKey || input.value.trim() ? ($('online').checked ?
-      'Breed stores your key locally and tries Pexafy first.' : 'Turn on online image search to use your key.') :
-    'Breed saves your key locally. Openverse and Wikimedia Commons also work without a key.'
+      'MoonGen stores your key locally and tries Pexafy first.' : 'Turn on online image search to use your key.') :
+    'MoonGen saves your key locally. Openverse and Wikimedia Commons also work without a key.'
 }
 function openSettings() {
   $('online').checked = online
@@ -1089,6 +1090,15 @@ $('settingsForm').onsubmit = async e => {
   }
   $('applyKeep').disabled = false
 }
+const appVersion = document.documentElement.dataset.version
+$('openAbout').onclick = $('aboutLink').onclick = () => {
+  const dialog = $('about')
+  $('aboutTitle').replaceChildren(...Array.from($('openAbout').children, img => img.cloneNode(true)))
+  dialog.showModal()
+  mountAbout(dialog, $('cow').content.firstElementChild.cloneNode(true), appVersion)
+}
+initUpdates(appVersion, api, flash)
+
 $('shortcuts').onclick = () => $('help').showModal()
 $('modesHelp').onclick = () => $('guide').showModal()
 for (const [m, description] of Object.entries(HELP)) {

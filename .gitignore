@@ -67,7 +67,10 @@ htmlcov/
 *.log
 *.log.*
 
-# Private Breed data, including all nested images, settings and logs
+# Local compatibility link for launchers that still use the old icon path
+/breed.svg
+
+# Private MoonGen data, including all nested images, settings and logs
 /out/
 /gallery/
 /backup/

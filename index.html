@@ -1,18 +1,24 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-version="{{VERSION}}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#191a1e">
-  <title>Breed</title>
-  <link rel="icon" href="/breed.svg" type="image/svg+xml">
+  <title>MoonGen</title>
+  <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/ui.css">
-  <script defer src="/ui.js"></script>
+  <link rel="stylesheet" href="/brand/moontools.css">
+  <script type="module" src="/ui.js"></script>
 </head>
 <body>
   <header id="top">
-    <div class="brand"><img src="/breed.svg" alt="" width="34" height="34">Breed</div>
+    <div class="brand">
+      <button id="openAbout" aria-label="About MoonGen" title="About MoonGen" aria-haspopup="dialog">
+        <img class="mark" src="/brand/mark.svg" alt="" width="34" height="34">
+        <img class="wordmark" src="/brand/wordmark.svg" alt="MoonGen" width="115">
+      </button>
+    </div>
     <nav aria-label="Workspace">
       <button id="tbreed" class="tab" aria-current="page"><i data-icon="studio"></i>Studio</button>
       <button id="tgal" class="tab"><i data-icon="gallery"></i>Gallery <span id="gcount" class="count" hidden></span></button>
@@ -37,7 +43,7 @@
         <button type="button" class="icon-btn mobile" id="closeFields" aria-label="Close controls"><i data-icon="x"></i></button>
       </div>
       <fieldset id="make" aria-labelledby="modelabel" class="choices">
-        <label><input type="radio" name="k" value="breed" checked><i data-icon="breed"></i>Breed</label>
+        <label><input type="radio" name="k" value="breed" checked><i data-icon="breed"></i>Mix</label>
         <label><input type="radio" name="k" value="restyle"><i data-icon="restyle"></i>Restyle</label>
         <label><input type="radio" name="k" value="sweep"><i data-icon="sweep"></i>Style sweep</label>
         <label><input type="radio" name="k" value="turnaround"><i data-icon="turnaround"></i>Turnaround</label>
@@ -221,6 +227,34 @@
         <button class="primary" id="applyKeep">Save settings</button>
       </div>
     </form>
+    <div class="app-info">
+      <button class="link" id="aboutLink" aria-haspopup="dialog">About MoonGen</button>
+      <button class="link" id="updatesLink" aria-haspopup="dialog">Check for updates…</button>
+    </div>
+  </dialog>
+
+  <!-- MoonTools -->
+  <template id="cow"><!--cow--></template>
+  <dialog id="about" aria-labelledby="aboutTitle">
+    <h2 id="aboutTitle"></h2>
+    <button class="icon-btn close" aria-label="Close About" data-close><i data-icon="x"></i></button>
+    <div class="about"></div>
+    <div class="actions"><button class="primary" data-close>Done</button></div>
+  </dialog>
+
+  <dialog id="updates" aria-labelledby="updateTitle">
+    <h2 id="updateTitle">MoonGen</h2>
+    <button class="icon-btn close" aria-label="Close updates" data-close><i data-icon="x"></i></button>
+    <p id="updateStatus" role="status">Check GitHub for a newer release.</p>
+    <a href="https://github.com/hazlema/moongen/releases/latest" target="_blank" rel="noopener noreferrer">View latest release on GitHub ↗</a>
+    <label class="switch" for="autoUpdates">Check on startup once a day
+      <input type="checkbox" role="switch" id="autoUpdates" aria-describedby="updatePrivacy">
+    </label>
+    <p id="updatePrivacy">GitHub receives your IP address and counts downloads of the daily version file. MoonGen sends no images, prompts, keys or device ID. You install updates manually.</p>
+    <div class="actions">
+      <button class="secondary" data-close>Close</button>
+      <button class="primary" id="checkUpdates">Check now</button>
+    </div>
   </dialog>
 
   <dialog id="help" aria-labelledby="helpTitle">

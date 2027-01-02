@@ -1,5 +1,5 @@
 #!/bin/bash
-cd "$(dirname "$0")" || exit 1
+cd -P "$(dirname "$0")" || exit 1
 
 # Prefer a standalone install. Keep the original shared environment working.
 if [ -x .venv/bin/python ]; then
@@ -12,15 +12,15 @@ else
   python=python3
 fi
 
-# If a breeder is already running, stop it first (only a breeder from this folder, nothing else).
+# Only replace a MoonGen instance running from this folder.
 for pid in $(pgrep -f '(^|/)python3? server[.]py$'); do
   if [ "$(readlink /proc/$pid/cwd)" = "$PWD" ]; then
     [ "$1" = "--check" ] && { echo "(check only: would stop $pid)"; exit; }
-    echo "Replacing the breeder that was already running."
+    echo "Replacing the running MoonGen server."
     kill "$pid"
     for _ in $(seq 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
     kill -0 "$pid" 2>/dev/null && kill -9 "$pid" && sleep 0.5
   fi
 done
-[ "$1" = "--check" ] && { echo "No breeder running."; exit; }
+[ "$1" = "--check" ] && { echo "MoonGen is not running."; exit; }
 exec "$python" server.py

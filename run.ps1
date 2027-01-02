@@ -1,4 +1,4 @@
-# Start Breed from any directory. -Check only reports a running instance.
+# Start MoonGen from any directory. -Check only reports a running instance.
 [CmdletBinding()]
 param(
     [Alias('-check')][switch] $Check,
@@ -9,10 +9,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 if ($BashCheck) { $Check = $true }
-$previousCpu = $env:BREED_CPU
+$previousCpu = $env:MOONGEN_CPU
 Push-Location -LiteralPath $PSScriptRoot
 try {
-    if ($Cpu) { $env:BREED_CPU = '1' }
+    if ($Cpu) { $env:MOONGEN_CPU = '1' }
 
     # On Linux, share the Bash launcher's /proc checks and interpreter selection.
     if ($env:OS -ne 'Windows_NT') {
@@ -30,7 +30,7 @@ try {
         Where-Object { $_.CommandLine -match $command })
 
     if ($Check) {
-        if ($running.Count -eq 0) { Write-Output 'No breeder running.' }
+        if ($running.Count -eq 0) { Write-Output 'MoonGen is not running.' }
         foreach ($instance in $running) {
             Write-Output "(check only: would stop $($instance.ProcessId))"
         }
@@ -59,14 +59,14 @@ try {
         $process = Get-Process -Id $instance.ProcessId -ErrorAction SilentlyContinue
         # Guard against PID reuse. CIM can round the start time to microseconds.
         if ($process -and ($process.StartTime - $instance.CreationDate).Duration().TotalMilliseconds -lt 1) {
-            Write-Output 'Replacing the breeder that was already running.'
+            Write-Output 'Replacing the running MoonGen server.'
             Stop-Process -InputObject $process
-            if (-not $process.WaitForExit(5000)) { throw 'The previous Breed server did not stop.' }
+            if (-not $process.WaitForExit(5000)) { throw 'The previous MoonGen server did not stop.' }
         }
     }
     & $python @options $server
     exit $LASTEXITCODE
 } finally {
-    if ($Cpu) { $env:BREED_CPU = $previousCpu }
+    if ($Cpu) { $env:MOONGEN_CPU = $previousCpu }
     Pop-Location
 }

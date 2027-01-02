@@ -21,14 +21,14 @@ class SettingsTest(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         shutil.copyfile(Path(__file__).resolve().parents[1] / "server.py", self.root / "server.py")
-        self.key = self.root / "config" / "breed" / "pexafy.key"
+        self.key = self.root / "config" / "moongen" / "pexafy.key"
         self.load()
         network = patch("urllib.request.urlopen", side_effect=AssertionError("Unexpected network request"))
         self.urlopen = network.start()
         self.addCleanup(network.stop)
 
     def load(self):
-        spec = importlib.util.spec_from_file_location("breed_test", self.root / "server.py")
+        spec = importlib.util.spec_from_file_location("moongen_test", self.root / "server.py")
         self.app = importlib.util.module_from_spec(spec)
         with patch.dict(os.environ, XDG_CONFIG_HOME=str(self.root / "config")):
             spec.loader.exec_module(self.app)
@@ -89,7 +89,8 @@ class SettingsTest(unittest.TestCase):
         result = self.request("/settings", {"online": True, "pexafyKey": "  test-secret-1  "})
         self.assertTrue(result["hasPexafyKey"])
         self.assertEqual(self.key.read_text().strip(), "test-secret-1")
-        self.assertEqual(self.key.stat().st_mode & 0o777, 0o600)
+        if os.name != "nt":
+            self.assertEqual(self.key.stat().st_mode & 0o777, 0o600)
         self.assertNotIn("test-secret", self.app.SETTINGS.read_text())
         self.assertFalse((self.root / "pexafy.key").exists())
         self.load()
@@ -137,6 +138,49 @@ class SettingsTest(unittest.TestCase):
         with patch.object(self.app, "write_settings", side_effect=PermissionError):
             self.request("/settings", {"online": True}, status=500)
         self.assertFalse(self.request("/state")["online"])
+
+    def test_legacy_profile_is_used_in_place(self):
+        old = self.root / "config" / "breed" / "pexafy.key"
+        old.parent.mkdir(parents=True)
+        old.write_text("test-secret-old")
+        self.load()
+        self.assertTrue(self.request("/state")["hasPexafyKey"])
+        self.request("/settings", {"pexafyKey": "test-secret-new"})
+        self.assertEqual(old.read_text().strip(), "test-secret-new")
+        self.assertFalse(self.key.exists())
+
+    def test_launcher_options_prefer_new_names(self):
+        with patch.dict(os.environ, {"BREED_PORT": "8881"}, clear=True):
+            self.assertEqual(self.app.option("PORT"), "8881")
+            os.environ["MOONGEN_PORT"] = "8882"
+            self.assertEqual(self.app.option("PORT"), "8882")
+
+    def test_manual_and_daily_checks_request_only_public_metadata(self):
+        self.request("/state")
+        self.request("/updates", {}, status=403, Origin="https://other.example")
+        self.request("/updates/daily", {}, status=403, Host="other.example")
+        self.urlopen.assert_not_called()
+        self.urlopen.side_effect = None
+        for path, url in [
+            ("/updates", "https://api.github.com/repos/hazlema/moongen/releases/latest"),
+            ("/updates/daily", "https://github.com/hazlema/moongen/releases/latest/download/moongen-version.json"),
+        ]:
+            self.urlopen.return_value = io.BytesIO(b'{"tag_name":"v1.2.3","other":"unused"}')
+            self.assertEqual(self.request(path, {}), {"tag_name": "v1.2.3"})
+            req = self.urlopen.call_args.args[0]
+            self.assertEqual(req.full_url, url)
+            self.assertEqual(req.get_method(), "GET")
+            self.assertIsNone(req.data)
+            self.assertEqual(req.header_items(), [("User-agent", "MoonGen/" + self.app.VERSION)])
+
+    def test_update_failure_errors_stay_local(self):
+        self.urlopen.side_effect = None
+        for data in [b'{}', b'[]', b'{"tag_name": 100}', b'{"tag_name":"v1.2.3-rc1"}',
+                     b'{"tag_name":"v1.2.3","draft":true}', b'{"tag_name":"v1.2.3","prerelease":true}', b'invalid']:
+            self.urlopen.return_value = io.BytesIO(data)
+            self.request("/updates", {}, status=502)
+        self.urlopen.side_effect = TimeoutError("test-secret")
+        self.request("/updates/daily", {}, status=502)
 
     def test_legacy_key_and_pexafy_requests(self):
         legacy = self.root / "pexafy.key"

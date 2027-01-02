@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="32 32 192 192">
+<title>MoonGen symbol</title>
+<defs>
+<linearGradient id="gen-emblem-dark-shadow-phase" x1="5%" y1="5%" x2="80%" y2="93%"><stop offset="0" stop-color="#98FFDB"/><stop offset="0.31" stop-color="#45EEB3"/><stop offset="0.69" stop-color="#12C292"/><stop offset="1" stop-color="#008A7B"/></linearGradient>
+<linearGradient id="gen-emblem-dark-lit-phase" x1="28%" y1="-3%" x2="63%" y2="104%"><stop offset="0" stop-color="#E1FFF3"/><stop offset="0.21" stop-color="#98FFDB"/><stop offset="0.6" stop-color="#45EEB3"/><stop offset="1" stop-color="#12C292"/></linearGradient>
+</defs>
+<g aria-label="Moon">
+<path aria-label="Orbit" d="M121.597 35.722C97.861 37.369 75.672 48.099 59.643 65.682C43.613 83.265 34.975 106.349 35.525 130.136C36.074 153.923 45.768 176.583 62.593 193.407C79.417 210.232 102.077 219.926 125.864 220.475C149.651 221.025 172.735 212.387 190.318 196.357C207.901 180.328 218.631 158.139 220.278 134.403C215.072 152.128 203.856 167.486 188.557 177.84C173.258 188.194 154.831 192.896 136.441 191.14C118.052 189.383 100.848 181.278 87.785 168.215C74.722 155.152 66.617 137.948 64.86 119.559C63.104 101.169 67.806 82.742 78.16 67.443C88.514 52.144 103.872 40.928 121.597 35.722Z" fill="url(#gen-emblem-dark-shadow-phase)"/>
+<path aria-label="Moon and sprout" d="M-70 0A70 70 0 1 0 70 0A70 70 0 1 0 -70 0Z M-7.4 40Q-6.8 30 -7.9 21.5C-31.6 21.2 -46.2 7.7 -47.5 -16.2Q-47.8 -20.3 -43.8 -20.3C-24.7 -20.3 -10.1 -13.7 -3.3 2.2C-1 -21.3 12.7 -38.3 43.7 -39.3Q47.7 -39.4 47.5 -35.6C46.3 -8.7 33.2 8.7 8.9 10Q5.3 21.4 7.1 40Q7.6 45.1 2.9 45.1H-3.2Q-7.7 45.1 -7.4 40Z" fill="url(#gen-emblem-dark-lit-phase)" transform="translate(144 112)" fill-rule="evenodd"/>
+</g>
+</svg>

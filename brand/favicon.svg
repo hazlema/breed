@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 256 256">
+<title>MoonGen app icon</title>
+<defs>
+<linearGradient id="gen-tab-night" x1="10%" y1="-7%" x2="72%" y2="108%"><stop offset="0" stop-color="#20584F"/><stop offset="0.38" stop-color="#092326"/><stop offset="0.79" stop-color="#07141E"/><stop offset="1" stop-color="#07141E"/></linearGradient>
+<linearGradient id="gen-tab-rim" x1="32%" y1="0%" x2="56%" y2="100%"><stop offset="0" stop-color="#81E0C8"/><stop offset="0.27" stop-color="#20584F"/><stop offset="0.7" stop-color="#07141E"/><stop offset="1" stop-color="#04040B"/></linearGradient>
+<linearGradient id="gen-tab-shadow-phase" x1="5%" y1="5%" x2="80%" y2="93%"><stop offset="0" stop-color="#98FFDB"/><stop offset="0.31" stop-color="#45EEB3"/><stop offset="0.69" stop-color="#12C292"/><stop offset="1" stop-color="#008A7B"/></linearGradient>
+<linearGradient id="gen-tab-lit-phase" x1="28%" y1="-3%" x2="63%" y2="104%"><stop offset="0" stop-color="#E1FFF3"/><stop offset="0.21" stop-color="#98FFDB"/><stop offset="0.6" stop-color="#45EEB3"/><stop offset="1" stop-color="#12C292"/></linearGradient>
+</defs>
+<g aria-label="Icon base">
+<path aria-label="Outer rim" d="M128 3C171 3 192 3 209 9C227 15 241 29 247 47C253 64 253 85 253 128C253 171 253 192 247 209C241 227 227 241 209 247C192 253 171 253 128 253C85 253 64 253 47 247C29 241 15 227 9 209C3 192 3 171 3 128C3 85 3 64 9 47C15 29 29 15 47 9C64 3 85 3 128 3Z" fill="url(#gen-tab-rim)" stroke="url(#gen-tab-rim)" stroke-width="2"/>
+<path aria-label="Midnight" d="M128 3C171 3 192 3 209 9C227 15 241 29 247 47C253 64 253 85 253 128C253 171 253 192 247 209C241 227 227 241 209 247C192 253 171 253 128 253C85 253 64 253 47 247C29 241 15 227 9 209C3 192 3 171 3 128C3 85 3 64 9 47C15 29 29 15 47 9C64 3 85 3 128 3Z" fill="url(#gen-tab-night)" transform="translate(128 128) scale(0.987) translate(-128 -128)"/>
+</g>
+<g aria-label="Moon">
+<path aria-label="Orbit" d="M112.818 30.171A99 99 0 1 0 225.829 143.182A87 87 0 1 1 112.818 30.171Z" fill="url(#gen-tab-shadow-phase)"/>
+<path aria-label="Moon and sprout" d="M-74 0A74 74 0 1 0 74 0A74 74 0 1 0 -74 0Z M-10 44V22C-36 22 -49 7 -49 -22C-25 -22 -10 -16 -4 2C-1 -28 18 -42 49 -42C49 -12 36 7 10 10V44Q10 48 6 48H-6Q-10 48 -10 44Z" fill="url(#gen-tab-lit-phase)" transform="translate(145 111)" fill-rule="evenodd"/>
+</g>
+</svg>
