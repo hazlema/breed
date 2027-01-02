@@ -28,8 +28,11 @@ class DesktopTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.home = Path(folder.name) / "MoonGen profile"
-        environment = patch.dict(os.environ, MOONGEN_HOME=str(self.home), MOONGEN_DESKTOP="1",
+        profile = Path(folder.name) / "MoonGen profile"
+        # Windows may spell TEMP with a short name. Compare against the same
+        # resolved directory as the installer and server, but pass the original path.
+        self.home = profile.resolve()
+        environment = patch.dict(os.environ, MOONGEN_HOME=str(profile), MOONGEN_DESKTOP="1",
                                  XDG_CONFIG_HOME=str(Path(folder.name) / "config"))
         environment.start()
         self.addCleanup(environment.stop)
